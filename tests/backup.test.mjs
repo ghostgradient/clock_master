@@ -28,3 +28,9 @@ test('restoring an old backup that still carries live things invents no time and
   const idle = fromBackup(JSON.stringify(defaults()), defaults(), later).state;
   assert.equal(idle.sw.state, 'idle');
 });
+test('restoring reports how many entries are kept and how many are skipped', () => {
+  const file = { sessions: [{ id: 'a', sid: 'deep', start: 1, end: 2 }, { id: 'b', sid: 'deep', start: 5, end: 2 }, 7], todos: [{ id: 't', day: '2026-01-01', text: 'x' }, {}], alarms: [alarm({}), alarm({ time: '99:99' })] };
+  const { kept, skipped } = fromBackup(JSON.stringify(file), defaults(), NOW);
+  assert.deepEqual([kept, skipped], [3, 4]);
+  assert.deepEqual((({ kept: k, skipped: n }) => [k, n])(fromBackup(JSON.stringify(toBackup(busy(), NOW)), defaults(), NOW)), [8, 0]);
+});

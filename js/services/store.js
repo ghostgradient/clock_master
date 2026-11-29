@@ -23,18 +23,31 @@ export function load() {
   }
   return state;
 }
-export function saveNow() {
-  if (erased) return;
+function write() {
   clearTimeout(saveTimer);
   saveTimer = 0;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); localStorage.setItem('clockOfMaster.look', state.settings.theme); }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try { localStorage.setItem('clockOfMaster.look', state.settings.theme); } catch (error) { console.warn(error); }
+}
+export function saveNow() {
+  if (erased) return;
+  try { write(); }
   catch (error) { console.error(error); onSaveError(error); }
+}
+const schedule = () => { if (!saveTimer) saveTimer = setTimeout(saveNow, SAVE_DELAY); };
+/* Swaps in a whole new state, or throws and changes nothing if it cannot be saved */
+export function replace(next) {
+  const before = state, pending = saveTimer;
+  state = next;
+  try { write(); }
+  catch (error) { state = before; if (pending) schedule(); throw error; }
+  emit();
 }
 export function update(change) {
   const next = change(state);
   if (next === state) return state;
   state = next;
-  if (!saveTimer) saveTimer = setTimeout(saveNow, SAVE_DELAY);
+  schedule();
   emit();
   return state;
 }

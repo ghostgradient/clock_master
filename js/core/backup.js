@@ -17,9 +17,15 @@ function settle(s, now) {
     timers: s.timers.map(t => t.state === 'run' ? { ...t, state: 'pause', remain: t.remain || t.dur } : t), alarms: s.alarms.map(a => ({ ...a, since: now, snooze: 0 }))
   };
 }
+const ROWS = ['subjects', 'sessions', 'todos', 'ddays', 'timers', 'alarms'];
+/* How many rows normalize() could use and how many it had to drop */
+export function countRows(data, next) {
+  const given = ROWS.filter(f => Array.isArray(data[f])), count = s => given.reduce((n, f) => n + s[f].length, 0);
+  return { kept: count(next), skipped: count(data) - count(next) };
+}
 export function fromBackup(text, current, now) {
   const data = JSON.parse(text);
   if (!isObj(data) || !Array.isArray(data.sessions)) throw new Error('Not a Clock of Master backup');
-  const next = settle(normalize(data), now), { token, chat, chatName, bot, since } = current.settings.tg;
-  return { state: { ...next, settings: { ...next.settings, sent: { ...next.settings.sent, ...current.settings.sent }, sentW: { ...next.settings.sentW, ...current.settings.sentW }, customSounds: current.settings.customSounds, tg: { ...next.settings.tg, token, chat, chatName, bot, since } } } };
+  const clean = normalize(data), next = settle(clean, now), { token, chat, chatName, bot, since } = current.settings.tg;
+  return { ...countRows(data, clean), state: { ...next, settings: { ...next.settings, sent: { ...next.settings.sent, ...current.settings.sent }, sentW: { ...next.settings.sentW, ...current.settings.sentW }, customSounds: current.settings.customSounds, tg: { ...next.settings.tg, token, chat, chatName, bot, since } } } };
 }

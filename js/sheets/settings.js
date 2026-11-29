@@ -1,8 +1,9 @@
 import { html } from '../lib/html.js';
 import { MIN, hm, pad } from '../lib/time.js';
-import { fromBackup, toBackup } from '../core/backup.js';
+import { toBackup } from '../core/backup.js';
 import { THEMES, isChat, isToken } from '../core/state.js';
 import { todayKey } from '../core/sessions.js';
+import { eraseCopies } from '../services/backups.js';
 import { eraseCustomSounds } from '../services/customSounds.js';
 import { isIOS, isIPad, isIPhone } from '../services/haptics.js';
 import { soundName, tapSoundsOn } from '../services/sound.js';
@@ -15,6 +16,7 @@ import { btn, seg, stepper, toggle } from '../ui/components.js';
 import { confirmSheet, drawSheet, openSheet } from '../ui/sheet.js';
 import { setTheme } from '../ui/theme.js';
 import { toast } from '../ui/toast.js';
+import { confirmRestore } from './restore.js';
 import { VOLUMES, openSoundPicker } from './sounds.js';
 
 const GLASS = [[.2, 'Clear'], [.42, 'Glass'], [.62, 'Frosted'], [.85, 'Solid']], LIMITS = [[0, 'Off'], [3, '3h'], [6, '6h'], [12, '12h']];
@@ -78,10 +80,8 @@ onChange({
   'tg-field': (value, { field }) => { if (field === 'time') { if (value) setTg({ time: value }); } else readFields(); },
   'import-file': async file => {
     if (!file) return;
-    try {
-      const next = fromBackup(await file.text(), getState(), Date.now()).state;
-      confirmSheet({ title: 'Restore this backup?', body: `It replaces what is on this device with ${next.sessions.length} sessions from the file. Your Telegram setup stays.`, ok: 'Restore', back: openSettings, run: () => { update(() => next); toast('Backup restored'); } });
-    } catch (error) { toast(error instanceof SyntaxError ? 'That file is not a backup' : error.message, { ms: 4000 }); }
+    try { confirmRestore(await file.text(), openSettings); }
+    catch (error) { toast(error instanceof SyntaxError ? 'That file is not a backup' : error.message, { ms: 4000 }); }
   }
 });
 export async function exportBackup() {
@@ -109,5 +109,5 @@ onAct({
   'send-week': () => guarded(() => send({ kind: 'week', key: todayKey(getState()) })),
   export: () => exportBackup().catch(error => toast(`Export failed: ${error.message}`)),
   import: () => document.getElementById('importFile')?.click(),
-  erase: () => confirmSheet({ title: 'Erase everything?', body: 'All sessions, tasks, timers, sounds and settings on this device are deleted. Export a backup first if you want to keep them.', ok: 'Erase', danger: true, back: openSettings, run: async () => { eraseAll(); await eraseCustomSounds(); location.reload(); } })
+  erase: () => confirmSheet({ title: 'Erase everything?', body: 'All sessions, tasks, timers, sounds, settings and automatic copies on this device are deleted. Export a backup first if you want to keep them.', ok: 'Erase', danger: true, back: openSettings, run: async () => { eraseAll(); await Promise.all([eraseCustomSounds(), eraseCopies()]); location.reload(); } })
 });

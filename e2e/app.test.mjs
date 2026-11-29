@@ -227,6 +227,41 @@ test('a hostile backup cannot inject markup', async () => {
   assert.equal(await page.locator('img').count(), 0);
   await context.close();
 });
+const importFile = (page, data) => page.setInputFiles('#importFile', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
+const oldBackup = () => ({ sessions: [{ id: 'old', sid: 'deep', start: 1e12, end: 1e12 + H }, { id: 'bad', sid: 'deep', start: 5, end: 1 }], running: { sid: 'deep', start: 1e12 + H }, timers: [{ id: 'ot', dur: 6e4, state: 'run', endAt: 1e12, remain: 6e4 }], sw: { state: 'run', startAt: 1e12, acc: 0, laps: [] } });
+test('restoring keeps a safety copy first, shows what is skipped, invents nothing, and can be undone', async () => {
+  const now = Date.now(), { page, context, errors, stored } = await open(IPAD, { state: { sessions: [{ id: 'mine', sid: 'deep', start: now - 3 * H, end: now - 2 * H }], running: { sid: 'reading', start: now - 45 * 6e4 }, todos: [{ id: 't', day: '2026-01-01', text: 'keep me' }] } });
+  await page.click('#setBtn'); await importFile(page, oldBackup());
+  await page.waitForSelector('[data-act=confirm-yes]');
+  assert.match(await page.textContent('#sheetBody'), /1 session.*2 entries in all.*1 unreadable entry is skipped/s);
+  await page.click('[data-act=confirm-yes]'); await page.waitForSelector('#toast.on >> text=Backup restored');
+  await page.waitForTimeout(600);
+  const r = await stored();
+  assert.deepEqual([r.sessions.map(x => x.id), r.running, r.timers[0].state, r.sw.state], [['old'], null, 'pause', 'pause']);
+  assert.equal(await page.locator('#ring.on').count(), 0);
+  const copies = await page.evaluate(async () => (await (await import('./js/services/backups.js')).listCopies()).map(c => [c.reason, JSON.parse(c.text).sessions.length]));
+  assert.deepEqual(copies, [['restore', 2]]);
+  await page.click('[data-act=toast-run]');
+  const back = await stored();
+  assert.deepEqual([back.sessions.map(x => x.sid), back.todos[0].text, back.running], [['deep', 'reading'], 'keep me', null]);
+  assert.ok(back.sessions[1].end - back.sessions[1].start >= 45 * 6e4, 'the running session was committed');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+test('a restore that does not fit, or cannot be copied first, changes nothing', async () => {
+  const { page, context, stored } = await open(IPAD, { state: { sessions: [{ id: 'mine', sid: 'deep', start: 1e12, end: 1e12 + H }], running: { sid: 'deep', start: Date.now() } } });
+  await page.evaluate(() => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (v.includes('"old"')) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); }; });
+  await page.click('#setBtn'); await importFile(page, oldBackup()); await page.click('[data-act=confirm-yes]');
+  await page.waitForSelector('#toast.on >> text=Nothing was changed');
+  assert.deepEqual([(await stored()).sessions.map(x => x.id), (await stored()).running.sid], [['mine'], 'deep']);
+  assert.match(await page.textContent('.view.active'), /Subjects/);
+  assert.equal(await page.evaluate(async () => (await import('./js/services/store.js')).getState().running.sid), 'deep', 'memory was rolled back too');
+  await page.evaluate(() => { IDBFactory.prototype.open = () => { throw new Error('blocked'); }; });
+  await page.click('#setBtn'); await importFile(page, oldBackup()); await page.click('[data-act=confirm-yes]');
+  await page.waitForSelector('text=Restore without a copy?');
+  assert.deepEqual((await stored()).sessions.map(x => x.id), ['mine']);
+  await context.close();
+});
 test('timers: pickers, start, pause, ring queue, repeat and stop', async () => {
   const { page, context, errors, stored } = await open(PHONE);
   await tab(page, 'timer');
@@ -301,11 +336,14 @@ test('re-renders while a timer runs do not fight the pickers, the date field or 
 test('erasing really erases', async () => {
   const { page, context } = await open(PHONE, { state: { sessions: [{ id: 's', sid: 'deep', start: 1e12, end: 1e12 + H }], settings: { theme: 'oled' } } });
   await page.click('#setBtn'); await page.waitForTimeout(400);
+  await page.evaluate(async () => (await import('./js/services/backups.js')).keepCopy('restore', '{}', 1));
   await page.click('[data-act=erase]'); await page.waitForTimeout(200);
+  assert.match(await page.textContent('#sheetBody'), /automatic copies/);
   await Promise.all([page.waitForNavigation(), page.click('[data-act=confirm-yes]')]);
   await page.waitForSelector('.view.active .wrap');
   const s = await page.evaluate(k => JSON.parse(localStorage.getItem(k) || '{"sessions":[]}'), KEY);
   assert.equal(s.sessions.length, 0);
+  assert.equal(await page.evaluate(async () => (await (await import('./js/services/backups.js')).listCopies()).length), 0);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'pixel');
   await context.close();
 });
