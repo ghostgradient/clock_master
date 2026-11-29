@@ -335,6 +335,38 @@ for (const d of [IPAD, CHROME]) test(`${d.engine}: two windows keep each otherâ€
   assert.deepEqual(errors, []);
   await context.close();
 });
+const later = (page, ms) => page.evaluate(ms => { const real = Date.now; Date.now = () => real() + ms; }, ms);
+const ringsIn = pages => Promise.all(pages.map(p => p.locator('#ring.on').count()));
+for (const [d, locks] of [[IPAD, true], [CHROME, true], [CHROME, false]]) test(`${d.engine}${locks ? '' : ' without locks'}: one window rings, and stopping it stops it everywhere`, async () => {
+  const now = Date.now(), { page, context, errors, stored } = await open(d, { state: { sessions: [], timers: [{ id: 't', label: 'Tea', dur: 6e4, state: 'run', endAt: now + 6e4, remain: 6e4 }, { id: 'u', dur: 9e4, state: 'run', endAt: now + 9e4, remain: 9e4 }] } });
+  if (!locks) { await context.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined })); await page.reload(); await page.waitForSelector('.view.active .wrap'); }
+  const other = await secondWindow(context), pages = [page, other];
+  await Promise.all(pages.map(p => later(p, 61e3)));
+  await page.waitForTimeout(1500);
+  assert.deepEqual((await ringsIn(pages)).sort(), [0, 1], 'one window rings');
+  assert.equal((await stored()).timerLog.length, 1);
+  const [loud, quiet] = (await ringsIn(pages))[0] ? pages : [other, page];
+  await inStore(quiet, 's => ({ ...s, timers: s.timers.filter(t => t.id !== "t") })'); await page.waitForTimeout(500);
+  assert.deepEqual(await ringsIn(pages), [0, 0], 'removing the timer elsewhere ends the ring');
+  await Promise.all(pages.map(p => later(p, 31e3))); await page.waitForTimeout(1500);
+  assert.deepEqual((await ringsIn(pages)).sort(), [0, 1]);
+  await ((await ringsIn(pages))[0] ? page : other).click('#ring .btn.pri'); await page.waitForTimeout(700);
+  assert.deepEqual([await ringsIn(pages), (await stored()).timers], [[0, 0], []]);
+  for (const p of pages) await p.evaluate(async () => (await import('./js/ui/ring.js')).ring({ key: 'alarm:z', icon: 'bell', title: 'Z', big: '07:00', body: 'Z', sound: 'none', actions: [{ label: 'Stop', cls: 'pri' }] }));
+  assert.deepEqual(await ringsIn(pages), [1, 1]);
+  await loud.click('#ring .btn.pri'); await page.waitForTimeout(300);
+  assert.deepEqual(await ringsIn(pages), [0, 0], 'dismissing in one window dismisses the other');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+test('two windows send the daily report once', async () => {
+  const token = `12345678:${'A'.repeat(35)}`, { page, context } = await open(IPAD, { state: { sessions: [], settings: { dayStart: 0, hintSwipe: 1, tg: { token, chat: '42', time: '00:00', auto: false, photo: false, weekly: false, catchup: false } } }, telegram: { delay: 900 } }), other = await secondWindow(context), pages = [page, other];
+  await inStore(page, 's => ({ ...s, settings: { ...s.settings, tg: { ...s.settings.tg, auto: true } } })'); await page.waitForTimeout(500);
+  await Promise.all(pages.map(p => p.evaluate(() => dispatchEvent(new Event('online')))));
+  await page.waitForTimeout(1500);
+  assert.deepEqual((await Promise.all(pages.map(p => p.evaluate(() => window.__tg)))).flat(), ['sendMessage']);
+  await context.close();
+});
 test('timers: pickers, start, pause, ring queue, repeat and stop', async () => {
   const { page, context, errors, stored } = await open(PHONE);
   await tab(page, 'timer');

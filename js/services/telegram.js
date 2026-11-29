@@ -4,7 +4,8 @@ import { rangeOf } from '../core/ranges.js';
 import { MIN, fmtKey } from '../lib/time.js';
 import { dailyReport, dueReport, weeklyReport } from './report.js';
 import { reportImage } from './reportImage.js';
-import { getState, update, saveNow } from './store.js';
+import { BUSY, inOneWindow } from './oneWindow.js';
+import { getState, saveNow, sync, update } from './store.js';
 
 const TIMEOUT = 20000, RETRY = 5 * MIN;
 let busy = false, retryAt = 0;
@@ -56,18 +57,24 @@ async function deliver(job) {
   try { await sendPhoto(s, job.key); return 'Report sent to Telegram'; }
   catch (error) { return `Report sent, but the image failed: ${error.message}`; }
 }
-export async function sendReport(job) {
-  if (!telegramReady(getState())) return { ok: false, message: 'Add your bot token and chat ID in Settings' };
-  if (busy) return { ok: false, message: 'A report is already being sent' };
+const OCCUPIED = { ok: false, message: 'A report is already being sent' };
+/* `choose` runs once this window has the turn and knows what the others sent */
+async function sendInTurn(choose) {
+  if (busy) return OCCUPIED;
   busy = true;
-  try { return { ok: true, message: await deliver(job) }; }
-  catch (error) { retryAt = Date.now() + RETRY; return { ok: false, message: `Telegram: ${error.message}` }; }
+  try {
+    const result = await inOneWindow('report', async () => { sync(); const job = choose(getState()); return job ? { ok: true, message: await deliver(job) } : null; });
+    return result === BUSY ? OCCUPIED : result;
+  } catch (error) { retryAt = Date.now() + RETRY; return { ok: false, message: `Telegram: ${error.message}` }; }
   finally { busy = false; }
+}
+export async function sendReport(job) {
+  return telegramReady(getState()) ? sendInTurn(() => job) : { ok: false, message: 'Add your bot token and chat ID in Settings' };
 }
 export async function autoReport() {
   const s = getState(), now = Date.now();
-  if (busy || now < retryAt || !navigator.onLine || !telegramReady(s)) return null;
-  const job = dueReport(s, now);
-  return job ? sendReport(job) : null;
+  if (busy || now < retryAt || !navigator.onLine || !telegramReady(s) || !dueReport(s, now)) return null;
+  const result = await sendInTurn(x => dueReport(x, Date.now()));
+  return result === OCCUPIED ? null : result;
 }
 export const today = () => todayKey(getState());

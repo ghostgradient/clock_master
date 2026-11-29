@@ -3,11 +3,12 @@ import { $ } from '../lib/dom.js';
 import { html } from '../lib/html.js';
 import { morph } from '../lib/morph.js';
 import { startRinging, stopRinging } from '../services/sound.js';
+import { subscribe } from '../services/store.js';
 import { notify } from '../services/system.js';
 import { onAct } from './actions.js';
 import { icon } from './icons.js';
 
-let queue = [];
+let queue = [], channel = null;
 export const ringing = () => queue.length > 0;
 function draw() {
   const a = queue[0], el = $('#ring');
@@ -29,11 +30,25 @@ export function ring(alert) {
   if (queue.length === 1) present();
   else draw();
 }
+/* Ends alerts that were answered in another window or whose timer or alarm is gone */
+function drop(gone) {
+  const [first] = queue, rest = queue.filter(x => !gone(x));
+  if (rest.length === queue.length) return;
+  queue = rest;
+  if (queue[0] === first) draw(); else present();
+}
 export function dismissRing(index = 0) {
   const [first, ...rest] = queue;
   if (!first) return;
   queue = rest;
+  channel?.postMessage(first.key);
   first.actions[index]?.run?.();
   present();
+}
+export function initRing() {
+  subscribe(s => drop(x => x.alive && !x.alive(s)));
+  if (!('BroadcastChannel' in window)) return;
+  channel = new BroadcastChannel('clockOfMaster.rings');
+  channel.onmessage = e => drop(x => x.key === e.data);
 }
 onAct({ ring: ({ i }) => dismissRing(Number(i)) });

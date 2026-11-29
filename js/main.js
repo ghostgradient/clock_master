@@ -2,15 +2,16 @@ import { $, getIn, setIn } from './lib/dom.js';
 import { DAY, clamp, durLabel } from './lib/time.js';
 import { nameOf, stopForgotten } from './core/sessions.js';
 import { advanceCycle, armAlarms, dueAlarms, finishTimers, snoozeAlarm, swAction, timerAction } from './core/timers.js';
-import { flush, getState, keepSaving, load, setSaveHandlers, subscribe, update, watchOtherTabs } from './services/store.js';
+import { flush, getState, keepSaving, load, setSaveHandlers, subscribe, sync, update, watchOtherTabs } from './services/store.js';
 import { initHaptics } from './services/haptics.js';
+import { BUSY, inOneWindow } from './services/oneWindow.js';
 import { playSound, unlockAudio } from './services/sound.js';
 import { initSystem, notify } from './services/system.js';
 import { autoReport } from './services/telegram.js';
 import { initActions, onAct, onChange } from './ui/actions.js';
 import { initDock } from './ui/dock.js';
 import { closeFocus, drawFocus, focusOpen, initFocus, openFocus } from './ui/focus.js';
-import { dismissRing, ring, ringing } from './ui/ring.js';
+import { dismissRing, initRing, ring, ringing } from './ui/ring.js';
 import { closeSheet, initSheet, sheetOpen } from './ui/sheet.js';
 import { TABS, currentTab, initShell, refresh, renderChrome, renderView, showTab } from './ui/shell.js';
 import { initSwipe } from './ui/swipe.js';
@@ -27,7 +28,8 @@ import { exportBackup, exportUnreadable } from './sheets/settings.js';
 
 const VIEWS = { today: todayView, timer: timerView, clock: clockView, plan: planView, stats: statsView };
 const TICK = 250, REPORT_EVERY = 60e3, BACKUP_EVERY = 21 * DAY, BACKUP_MIN = 40;
-let lastSecond = 0, lastMinute = 0, lastReport = 0, queued = false;
+const TURN = 500, HIDDEN_WAIT = 1500, GIVE_UP = 3000;
+let lastSecond = 0, lastMinute = 0, lastReport = 0, queued = false, alerting = false, refusedAt = 0;
 
 /* ── generic setters used by toggles, segments and steppers ── */
 function setPath(path, value) {
@@ -46,10 +48,10 @@ onChange({ 'toggle-path': (value, { path }) => setPath(path, value) });
 
 /* ── time-driven work ── */
 function ringTimer(t) {
-  ring({ icon: 'timer', title: t.label || 'Timer', big: durLabel(t.dur), body: `${t.label || durLabel(t.dur)} finished`, sound: t.sound || getState().settings.sounds.timer, actions: [{ label: 'Stop', cls: 'pri', run: () => update(s => timerAction(s, t.id, 'cancel', Date.now())) }, { label: 'Repeat', run: () => update(s => timerAction(s, t.id, 'repeat', Date.now())) }] });
+  ring({ key: `timer:${t.id}`, alive: s => s.timers.some(x => x.id === t.id && x.state === 'done'), icon: 'timer', title: t.label || 'Timer', big: durLabel(t.dur), body: `${t.label || durLabel(t.dur)} finished`, sound: t.sound || getState().settings.sounds.timer, actions: [{ label: 'Stop', cls: 'pri', run: () => update(s => timerAction(s, t.id, 'cancel', Date.now())) }, { label: 'Repeat', run: () => update(s => timerAction(s, t.id, 'repeat', Date.now())) }] });
 }
 function ringAlarm(a) {
-  ring({ icon: 'bell', title: a.label || 'Alarm', big: a.time, body: a.label || a.time, sound: a.sound || getState().settings.sounds.alarm, actions: [{ label: 'Stop', cls: 'pri' }, { label: 'Snooze 9 min', run: () => update(s => snoozeAlarm(s, a.id, Date.now())) }] });
+  ring({ key: `alarm:${a.id}`, alive: s => s.alarms.some(x => x.id === a.id), icon: 'bell', title: a.label || 'Alarm', big: a.time, body: a.label || a.time, sound: a.sound || getState().settings.sounds.alarm, actions: [{ label: 'Stop', cls: 'pri' }, { label: 'Snooze 9 min', run: () => update(s => snoozeAlarm(s, a.id, Date.now())) }] });
 }
 function cycleEvent(event) {
   const { pomo, settings } = getState();
@@ -74,6 +76,24 @@ function advance(now) {
     toast(`${name} ran ${before.settings.maxSessionH}h, so it was stopped. Adjust it in Plan.`, { ms: 6000 });
   }
 }
+function isDue(now) {
+  const s = getState();
+  return finishTimers(s, now).done.length > 0 || !!advanceCycle(s, now).event || dueAlarms(s, now).state !== s || stopForgotten(s, now) !== s;
+}
+/* One window acts on what is due and saves it; the others hear of it through storage. A hidden window lets a visible
+   one go first, and a window that keeps being refused acts anyway, so nothing stays silent. */
+async function alertOnce(now) {
+  if (!isDue(now - (document.hidden ? HIDDEN_WAIT : 0))) { refusedAt = 0; return; }
+  const act = () => { sync(); advance(Date.now()); flush(); };
+  alerting = true;
+  try {
+    const result = await inOneWindow('alerts', act, TURN);
+    if (result !== BUSY) refusedAt = 0;
+    else if (!refusedAt) refusedAt = now;
+    else if (Math.abs(now - refusedAt) > GIVE_UP) act();
+  } catch (error) { console.error(error); act(); }
+  finally { alerting = false; }
+}
 async function maybeReport(now) {
   if (now - lastReport < REPORT_EVERY) return;
   lastReport = now;
@@ -82,8 +102,8 @@ async function maybeReport(now) {
 }
 function tick() {
   const now = Date.now();
+  if (!alerting) alertOnce(now).catch(error => console.error(error));
   try {
-    advance(now);
     if (document.hidden) return;
     const second = Math.floor(now / 1000), minute = Math.floor(now / 60e3), newMinute = minute !== lastMinute;
     if (second !== lastSecond) {
@@ -146,6 +166,7 @@ function boot() {
   initActions();
   initSheet();
   initFocus();
+  initRing();
   initTips();
   initSwipe();
   initDock();

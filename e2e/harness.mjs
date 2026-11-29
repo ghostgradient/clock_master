@@ -26,6 +26,7 @@ export function fakeTelegram(replies) {
     if (url.hostname !== 'api.telegram.org') return real(input, init);
     const method = url.pathname.split('/').pop(), reply = replies[method] || { ok: true, result: {} };
     window.__tg.push(method);
+    await new Promise(r => setTimeout(r, replies.delay || 0));
     return new Response(JSON.stringify(reply), { status: reply.ok ? 200 : reply.error_code || 500, headers: { 'content-type': 'application/json' } });
   };
 }

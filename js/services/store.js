@@ -121,5 +121,5 @@ export function eraseAll() {
   erased = true;
   clearTimeout(saveTimer);
   saveTimer = 0;
-  [STORAGE_KEY, ...copyKeys(), 'clockOfMaster.look', 'clockOfMaster.theme'].forEach(key => localStorage.removeItem(key));
+  [STORAGE_KEY, ...copyKeys(), ...storageKeys().filter(k => k.startsWith('clockOfMaster.claim.')), 'clockOfMaster.look', 'clockOfMaster.theme'].forEach(key => localStorage.removeItem(key));
 }
