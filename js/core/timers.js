@@ -114,8 +114,14 @@ export function lastOccurrence(a, now) {
   }
   return 0;
 }
+/* Marks from a clock that was ahead would keep an alarm silent until that time really comes */
+function unstick(s, now) {
+  const ahead = a => a.since > now + MIN || a.snooze > now + SNOOZE + MIN;
+  return s.alarms.some(ahead) ? { ...s, alarms: s.alarms.map(a => ahead(a) ? { ...a, since: Math.min(a.since, now), snooze: Math.min(a.snooze, now + SNOOZE) } : a) } : s;
+}
 /* `since` is the moment up to which an alarm has already been handled. */
-export function dueAlarms(s, now) {
+export function dueAlarms(saved, now) {
+  const s = unstick(saved, now);
   const due = s.alarms.filter(a => {
     if (!a.on) return false;
     if (a.snooze) return now >= a.snooze;

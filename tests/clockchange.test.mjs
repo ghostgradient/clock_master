@@ -43,3 +43,12 @@ test('the stopwatch keeps its time and laps when the clock moves back', () => {
   assert.ok(K.swAction(s, 'lap', back).sw.laps.every(l => l >= 0));
   assert.equal(K.swAction(K.swAction(defaults(), 'start', NOW), 'stop', NOW + 5000).sw.acc, 5000);
 });
+test('an alarm handled while the clock was days ahead rings again once it is corrected', () => {
+  const a = { id: 'a', time: '15:00', label: '', days: [0, 1, 2, 3, 4, 5, 6], on: true, snooze: 0, since: NOW - HOUR };
+  let s = K.dueAlarms({ ...defaults(), alarms: [a] }, NOW + 5 * DAY).state, rings = 0;
+  for (let t = NOW + MIN; t < NOW + 3 * DAY; t += MIN) { const r = K.dueAlarms(s, t); rings += r.ring.length; s = r.state; }
+  assert.equal(rings, 2);
+  const snoozed = K.dueAlarms({ ...defaults(), alarms: [{ ...a, snooze: NOW + 5 * DAY }] }, NOW).state.alarms[0];
+  assert.equal(snoozed.snooze, NOW + K.SNOOZE);
+  const steady = { ...defaults(), alarms: [{ ...a, since: NOW + 1000 }] }; assert.equal(K.dueAlarms(steady, NOW).state, steady, 'a second window a moment behind changes nothing');
+});
