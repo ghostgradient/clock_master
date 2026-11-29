@@ -73,15 +73,18 @@ export function advanceCycle(s, now) {
 }
 
 /* ── stopwatch ── */
-export const swElapsed = (w, now) => w.acc + (w.state === 'run' ? Math.max(0, now - w.startAt) : 0);
 export const lapTotal = w => w.laps.reduce((a, b) => a + b, 0);
+export const swElapsed = (w, now) => Math.max(lapTotal(w), w.acc + (w.state === 'run' ? Math.max(0, now - w.startAt) : 0));
 const SW_MOVES = {
   start: (w, now) => w.state === 'run' ? w : { ...w, state: 'run', startAt: now },
   stop: (w, now) => w.state === 'run' ? { ...w, state: 'pause', acc: swElapsed(w, now) } : w,
   lap: (w, now) => w.state === 'run' ? { ...w, laps: [...w.laps, swElapsed(w, now) - lapTotal(w)] } : w,
   reset: () => ({ state: 'idle', startAt: 0, acc: 0, laps: [] })
 };
-export function swAction(s, action, now) { return SW_MOVES[action] ? { ...s, sw: SW_MOVES[action](s.sw, now) } : s; }
+export function swAction(s, action, now) {
+  const at = s.sw.state === 'run' && now < s.sw.startAt ? Math.max(now, s.lastSeen) : now;
+  return SW_MOVES[action] ? { ...s, sw: SW_MOVES[action](s.sw, at) } : s;
+}
 
 /* ── alarms ── */
 export const ALARM_GRACE = 10 * MIN, SNOOZE = 9 * MIN;

@@ -63,10 +63,17 @@ export function streakAt(s, key, now = Date.now(), demo = true) {
 }
 
 /* ── transitions ── */
+/* Remembers the time now and then while something runs. If the clock is set back to before the start, this is where
+   the session or stopwatch is taken to have got to. */
+export function noteTime(s, now) {
+  const starts = [s.running?.start, s.sw.state === 'run' ? s.sw.startAt : undefined].filter(t => t !== undefined);
+  return !starts.length || starts.some(t => now < t) || Math.abs(now - s.lastSeen) < MIN ? s : { ...s, lastSeen: now };
+}
 export function stopRunning(s, at) {
   if (!s.running) return s;
   const { sid, start } = s.running;
-  const sessions = at - start >= MIN_SESSION ? [...s.sessions, { id: uid(), sid, start, end: at }] : s.sessions;
+  const end = at < start ? Math.max(start + MIN_SESSION, s.lastSeen) : at;
+  const sessions = end - start >= MIN_SESSION ? [...s.sessions, { id: uid(), sid, start, end }] : s.sessions;
   return { ...s, sessions, running: null };
 }
 export function startSubject(s, sid, at) {

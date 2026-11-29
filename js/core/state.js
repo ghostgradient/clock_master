@@ -31,7 +31,7 @@ export function defaults() {
       { id: 'brk', name: 'Break', color: '#e6ee9c', kind: 'break', goal: 0, archived: false },
       { id: 'fun', name: 'Free time', color: '#b07cff', kind: 'other', goal: 0, archived: false }
     ],
-    sessions: [], running: null, todos: [], ddays: [], timers: [], recents: [], timerLog: [],
+    sessions: [], running: null, lastSeen: 0, todos: [], ddays: [], timers: [], recents: [], timerLog: [],
     sw: { state: 'idle', startAt: 0, acc: 0, laps: [] },
     cities: [...new Set([homeZone(), 'Europe/London', 'America/New_York', 'Asia/Tokyo'])],
     alarms: [],
@@ -151,7 +151,7 @@ export function normalize(input) {
     subjects: rowsOf(o.subjects, readSubject) || d.subjects,
     sessions: rowsOf(o.sessions, readSession) || [],
     running: runningId && Number.isFinite(r.start) ? { sid: runningId, start: num(r.start, 0, TIME_MAX, 0) } : null,
-    todos: rowsOf(o.todos, readTodo) || [], ddays: rowsOf(o.ddays, readDday) || [], timers: rowsOf(o.timers, readTimer) || [],
+    lastSeen: num(o.lastSeen, 0, TIME_MAX, 0), todos: rowsOf(o.todos, readTodo) || [], ddays: rowsOf(o.ddays, readDday) || [], timers: rowsOf(o.timers, readTimer) || [],
     recents: (list(o.recents, x => Number.isFinite(obj(x).dur) && x.dur >= 1000 ? { dur: Math.min(x.dur, DUR_MAX), label: str(x.label, 60) } : null) || []).slice(0, 8),
     timerLog: (list(o.timerLog, x => Number.isFinite(obj(x).t) && Number.isFinite(x.dur) ? { t: x.t, dur: x.dur, label: str(x.label, 60) } : null) || []).slice(-500),
     sw: readSw(o.sw), cities: (xs => xs && xs.length ? [...new Set(xs)] : d.cities)(list(o.cities, readZone)),

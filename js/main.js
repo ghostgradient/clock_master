@@ -1,6 +1,6 @@
 import { $, getIn, setIn } from './lib/dom.js';
 import { DAY, clamp, durLabel } from './lib/time.js';
-import { nameOf, stopForgotten } from './core/sessions.js';
+import { nameOf, noteTime, stopForgotten } from './core/sessions.js';
 import { advanceCycle, armAlarms, dueAlarms, finishTimers, snoozeAlarm, swAction, timerAction } from './core/timers.js';
 import { flush, getState, keepSaving, load, setSaveHandlers, subscribe, sync, update, watchOtherTabs } from './services/store.js';
 import { initHaptics } from './services/haptics.js';
@@ -104,6 +104,7 @@ function tick() {
   const now = Date.now();
   if (!alerting) alertOnce(now).catch(error => console.error(error));
   try {
+    update(s => noteTime(s, now));
     if (document.hidden) return;
     const second = Math.floor(now / 1000), minute = Math.floor(now / 60e3), newMinute = minute !== lastMinute;
     if (second !== lastSecond) {

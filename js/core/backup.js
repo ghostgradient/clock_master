@@ -13,7 +13,7 @@ export function toBackup(state, now) {
 function settle(s, now) {
   const { sw } = s;
   return {
-    ...s, running: null, pomo: { ...s.pomo, on: false }, sw: sw.state === 'run' ? { ...sw, state: 'pause', acc: Math.max(sw.acc, lapTotal(sw)) } : sw,
+    ...s, running: null, lastSeen: 0, pomo: { ...s.pomo, on: false }, sw: sw.state === 'run' ? { ...sw, state: 'pause', acc: Math.max(sw.acc, lapTotal(sw)) } : sw,
     timers: s.timers.map(t => t.state === 'run' ? { ...t, state: 'pause', remain: t.remain || t.dur } : t), alarms: s.alarms.map(a => ({ ...a, since: now, snooze: 0 }))
   };
 }

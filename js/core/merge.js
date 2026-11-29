@@ -88,7 +88,7 @@ export function merge(base, local, remote) {
   const { live, sessions } = tracking(base, local, remote), { running, ...cycle } = live, pick = (f, ...rest) => list(base[f], local[f], remote[f], ...rest);
   const { customSounds, ...settings } = value(base.settings, local.settings, remote.settings);
   return {
-    ...fields(base, local, remote), sessions, running, subjects: subjects(base, local, remote, running ? [...sessions, running] : sessions),
+    ...fields(base, local, remote), lastSeen: Math.max(local.lastSeen, remote.lastSeen), sessions, running, subjects: subjects(base, local, remote, running ? [...sessions, running] : sessions),
     todos: pick('todos', true), ddays: pick('ddays', true), timers: pick('timers'), alarms: pick('alarms'), cities: pick('cities'),
     recents: pick('recents').slice(0, RECENT_MAX), timerLog: pick('timerLog').slice(-LOG_MAX),
     sw: same(local.sw, base.sw) ? remote.sw : local.sw, pomo: { ...value(base.pomo, local.pomo, remote.pomo), ...cycle },
