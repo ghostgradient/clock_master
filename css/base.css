@@ -21,6 +21,7 @@ html[data-theme=oled]{--mute:#7f8f87}html[data-theme=midnight],html[data-theme=g
 .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .grow{flex:1;min-width:0}
 .ic{width:20px;height:20px;flex:none;display:block;pointer-events:none}
+.ic-px{display:none}
 [hidden]{display:none!important}
 /* Haptic label: covers its button so a real tap reaches the native switch. See js/services/haptics.js */
 [data-hx]{position:absolute;inset:0;border-radius:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}

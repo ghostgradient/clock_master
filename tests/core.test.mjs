@@ -55,7 +55,7 @@ test('geometry paths', () => {
 test('normalize returns valid defaults for junk input', () => {
   for (const junk of [null, undefined, 5, 'x', [], { subjects: 'no', settings: [], sw: 3, pomo: null, cities: ['<x>'] }]) {
     const s = normalize(junk);
-    assert.equal(s.subjects.length, 5); assert.ok(s.cities.length); assert.equal(s.settings.theme, 'midnight');
+    assert.equal(s.subjects.length, 5); assert.ok(s.cities.length); assert.equal(s.settings.theme, 'pixel');
   }
 });
 test('normalize strips markup-carrying ids, colors, zones and dates', () => {
@@ -69,9 +69,15 @@ test('normalize strips markup-carrying ids, colors, zones and dates', () => {
 test('normalize migrates data written by version 1', () => {
   const s = normalize({ subjects: [{ id: 'cp', name: 'Mine', color: '#2f3aa8', kind: 'study', goal: 240 }], sessions: [sess('cp', 1, 5000)], running: { sid: 'cp', start: 9 }, alarms: [{ id: 'a', time: '07:00', days: [], on: true, last: '' }], settings: { theme: 'glassdark', tab: 'planner', sound: false, tg: { token: 't', chat: 42 } } });
   assert.equal(s.subjects[0].archived, false); assert.equal(s.sessions.length, 1); assert.equal(s.running.sid, 'cp');
-  assert.deepEqual([s.settings.theme, s.settings.tab, s.settings.planMode, s.settings.sounds.on], ['midnight', 'plan', 'planner', false]);
+  assert.deepEqual([s.settings.theme, s.settings.tab, s.settings.planMode, s.settings.sounds.on], ['pixel', 'plan', 'planner', false]);
   assert.equal(s.settings.tg.chat, '42');
-  assert.equal(normalize({ settings: { tab: 'stopwatch' } }).settings.timerMode, 'stopwatch'); assert.equal(normalize({ settings: { theme: 'glass' } }).settings.theme, 'daylight');
+  assert.equal(normalize({ settings: { tab: 'stopwatch' } }).settings.timerMode, 'stopwatch');
+});
+test('normalize moves older saves to the pixel theme once, then respects the choice', () => {
+  const theme = settings => normalize({ settings }).settings.theme;
+  assert.equal(theme({}), 'pixel'); assert.equal(theme({ theme: 'graphite' }), 'pixel');
+  assert.equal(theme({ theme: 'graphite', look: 3 }), 'graphite'); assert.equal(theme({ theme: 'nope', look: 3 }), 'pixel');
+  assert.equal(normalize(normalize({ settings: { theme: 'oled' } })).settings.look, 3);
 });
 test('normalize is idempotent', () => { const s = P.withDemo(normalize({}), NOW); assert.deepEqual(normalize(JSON.parse(JSON.stringify(s))), s); });
 test('backups leave out Telegram credentials and restoring keeps this device’s', () => {

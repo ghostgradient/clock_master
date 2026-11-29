@@ -33,7 +33,7 @@ async function open(device, { state, ios = false, sw = false, theme } = {}) {
     if (!localStorage.getItem('seeded')) {
       localStorage.setItem('seeded', '1');
       if (state) localStorage.setItem(KEY, JSON.stringify(state));
-      if (theme) localStorage.setItem('clockOfMaster.theme', theme);
+      if (theme) localStorage.setItem('clockOfMaster.look', theme);
     }
     if (ios) { const real = CSS.supports.bind(CSS); CSS.supports = (...a) => a[0] === '-webkit-touch-callout' || real(...a); }
   }, { KEY, state, ios, theme });
@@ -104,7 +104,7 @@ test('haptics: every button on iOS carries a native switch label, taps act exact
 
 test('upgrade keeps all data written by the old version', async () => {
   const now = Date.now();
-  const state = { v: 1, subjects: [{ id: 'cp', name: 'My subject', color: '#2f3aa8', kind: 'study', goal: 240 }, { id: 'b', name: 'Rest', color: '#e6ee9c', kind: 'break', goal: 0 }], sessions: [{ id: 's1', sid: 'cp', start: now - 3 * H, end: now - 2 * H }], todos: [{ id: 't1', day: '2026-01-01', text: 'old task', sid: '', done: false }], ddays: [{ id: 'd1', name: 'Exam', date: '2099-01-01' }], cities: ['Asia/Tokyo'], alarms: [{ id: 'a1', time: '07:00', label: 'x', days: [1], on: true, last: '', sound: 'radar' }], settings: { theme: 'graphite', tab: 'todo', goalMin: 300, sound: true, tg: { token: 'abc', chat: '5' } } };
+  const state = { v: 1, subjects: [{ id: 'cp', name: 'My subject', color: '#2f3aa8', kind: 'study', goal: 240 }, { id: 'b', name: 'Rest', color: '#e6ee9c', kind: 'break', goal: 0 }], sessions: [{ id: 's1', sid: 'cp', start: now - 3 * H, end: now - 2 * H }], todos: [{ id: 't1', day: '2026-01-01', text: 'old task', sid: '', done: false }], ddays: [{ id: 'd1', name: 'Exam', date: '2099-01-01' }], cities: ['Asia/Tokyo'], alarms: [{ id: 'a1', time: '07:00', label: 'x', days: [1], on: true, last: '', sound: 'radar' }], settings: { theme: 'graphite', look: 3, tab: 'todo', goalMin: 300, sound: true, tg: { token: 'abc', chat: '5' } } };
   const { page, context, errors, stored } = await open(PHONE, { state });
   assert.equal(await page.locator('.tab.active').getAttribute('data-tab'), 'plan');
   const s = await stored();
@@ -199,7 +199,7 @@ test('erasing really erases', async () => {
   await page.waitForSelector('.view.active .wrap');
   const s = await page.evaluate(k => JSON.parse(localStorage.getItem(k) || '{"sessions":[]}'), KEY);
   assert.equal(s.sessions.length, 0);
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'midnight');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'pixel');
   await context.close();
 });
 test('focus cycle and stopwatch', async () => {
@@ -314,7 +314,7 @@ test('focus mode, themes, swipe and keyboard', async () => {
   await drag(60, 340); assert.equal(await page.locator('.tab.active').getAttribute('data-tab'), 'today');
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('.view')].some(v => v.style.transform || v.classList.contains('peek'))), false);
   await page.keyboard.press('5'); assert.equal(await page.locator('.tab.active').getAttribute('data-tab'), 'stats');
-  for (const id of ['oled', 'daylight', 'porcelain']) { await page.click('#setBtn'); await page.waitForTimeout(450); await page.click(`[data-act=theme-set][data-id=${id}]`); await page.waitForTimeout(700); assert.equal((await stored()).settings.theme, id); await page.keyboard.press('Escape'); await page.waitForTimeout(400); for (const t of ['today', 'timer']) { await tab(page, t); if (SHOTS) await page.screenshot({ path: `${SHOTS}/theme-${id}-${t}.png` }); } }
+  for (const id of ['oled', 'daylight', 'porcelain', 'pixel']) { await page.click('#setBtn'); await page.waitForTimeout(450); await page.click(`[data-act=theme-set][data-id=${id}]`); await page.waitForTimeout(700); assert.equal((await stored()).settings.theme, id); await page.keyboard.press('Escape'); await page.waitForTimeout(400); for (const t of ['today', 'timer']) { await tab(page, t); if (SHOTS) await page.screenshot({ path: `${SHOTS}/theme-${id}-${t}.png` }); } }
   assert.deepEqual(errors, []);
   await context.close();
 });

@@ -1,7 +1,8 @@
 import { html } from '../lib/html.js';
+import { PIXEL_PATHS } from './pixelIcons.js';
 
 /* Trusted inline SVG paths */
-const PATHS = {
+export const PATHS = {
   today: '<path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 3a9 9 0 0 1 9 9h-9z" fill="currentColor" fill-opacity=".25"/><path d="M12 7v5l3 2"/>',
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5"/>',
   stopwatch: '<circle cx="12" cy="14" r="7.5"/><path d="M12 14v-4M10 2.5h4M12 2.5v4M18.5 7.5l1.6-1.6"/>',
@@ -34,7 +35,7 @@ const PATHS = {
 const cache = new Map();
 export function icon(name) {
   if (!cache.has(name)) {
-    const strings = [`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ''}</svg>`];
+    const strings = [`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-line">${PATHS[name] || ''}</g><path class="ic-px" fill="currentColor" stroke="none" d="${PIXEL_PATHS[name] || ''}"/></svg>`];
     cache.set(name, html(strings));
   }
   return cache.get(name);

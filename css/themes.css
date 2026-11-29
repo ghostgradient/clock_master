@@ -1,3 +1,20 @@
+/* ── 0. Pixel (dark, acid lime) ──────────────────── */
+html[data-theme="pixel"]{
+  --r-xl:0px; --r-lg:0px; --r-md:0px; --num-w:400;
+  --bg:#0c0d0f; --text:#f5f6f2; --dim:#a6abb2; --mute:#868c95;
+  --panel:#131517; --panel-2:#26292e;
+  --line:#2c3036; --line-hot:#4a505a; --line-strong:#2c3036;
+  --accent:#c9ff1f; --accent-ink:#12160a; --gold:#ffd23f; --dyellow:#c9a227;
+  --timer:#ff9540; --danger:#ff4d6d; --info:#8f7bff;
+  --btn:#1d2023; --btn-hot:#2a2e33;
+  --tab-on:var(--accent); --tab-on-ink:var(--accent-ink);
+  --spec:0 0 0 transparent; --shadow:0 0 0 transparent;
+  --blur:none; --sheen:transparent;
+  --track:#1c1f22;
+  --face:#1c1f22; --face-ink:#f5f6f2; --face-night:#08090a; --face-night-ink:#a6abb2;
+  --scrim:rgba(0,0,0,.76); --sheet-bg:#131517;
+  color-scheme:dark;
+}
 /* ── 1. OLED Noir (dark, no glass) ───────────────── */
 html[data-theme="oled"]{
   --r-xl:22px; --r-lg:18px;

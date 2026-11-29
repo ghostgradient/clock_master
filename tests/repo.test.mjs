@@ -22,3 +22,16 @@ test('every data-act used in markup has a handler', () => {
   const used = new Set([...js.matchAll(/data-act="([a-z-]+)"/g), ...js.matchAll(/\b(?:btn|iconBtn|b|dateNav|seg|subjectChips)\((?:s, )?'([a-z-]+)'/g)].map(m => m[1]));
   for (const name of used) assert.match(js, new RegExp(`(^|[\\s{,])'?${name}'?: (async )?(\\(|[a-zA-Z])`, 'm'), name);
 });
+test('every icon has a pixel version', async () => {
+  const { PATHS } = await import('../js/ui/icons.js'), { PIXEL_PATHS } = await import('../js/ui/pixelIcons.js');
+  assert.deepEqual(Object.keys(PIXEL_PATHS).sort(), Object.keys(PATHS).sort());
+});
+test('each theme has styles, a preview and a boot entry, and fonts are cached for offline use', async () => {
+  const { THEMES } = await import('../js/core/state.js'), read = f => readFileSync(f, 'utf8');
+  for (const { id } of THEMES) {
+    assert.ok(read('css/themes.css').includes(`html[data-theme="${id}"]`), id);
+    assert.ok(read('css/components.css').includes(`.pv-${id}`) || read('css/pixel.css').includes(`.pv-${id}`), id);
+    assert.ok(read('js/boot-theme.js').includes(id), id);
+  }
+  for (const [, font] of read('css/pixel.css').matchAll(/url\("\.\.\/(fonts\/[^"]+)"\)/g)) { assert.ok(existsSync(font), font); assert.ok(read('sw.js').includes(font), font); }
+});

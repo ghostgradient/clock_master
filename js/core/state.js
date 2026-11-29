@@ -3,14 +3,16 @@
 export const STORAGE_KEY = 'clockOfMaster.v1';
 export const COLORS = ['#2f3aa8', '#8bc34a', '#e57373', '#e6ee9c', '#42a5f5', '#35f08a', '#ffd166', '#ff9540', '#b07cff', '#ff5fa2', '#2ec4b6', '#9aa9a0'];
 export const THEMES = [
+  { id: 'pixel', name: 'Pixel', scheme: 'dark', chrome: '#0c0d0f', flat: true },
   { id: 'midnight', name: 'Midnight', scheme: 'dark', chrome: '#05060c' },
   { id: 'graphite', name: 'Graphite', scheme: 'dark', chrome: '#0c0e11' },
-  { id: 'oled', name: 'OLED Noir', scheme: 'dark', chrome: '#000000' },
+  { id: 'oled', name: 'OLED Noir', scheme: 'dark', chrome: '#000000', flat: true },
   { id: 'daylight', name: 'Daylight', scheme: 'light', chrome: '#e9edf5' },
   { id: 'porcelain', name: 'Porcelain', scheme: 'light', chrome: '#f3ede5' }
 ];
 export const TAB_IDS = ['today', 'timer', 'clock', 'plan', 'stats'];
-const LEGACY_THEME = { glass: 'daylight', glassdark: 'midnight' };
+/* Saves from before this look version switch to the new default theme once */
+const LOOK = 3;
 const LEGACY_TAB = { stopwatch: ['timer', 'timerMode', 'stopwatch'], planner: ['plan', 'planMode', 'planner'], todo: ['plan', 'planMode', 'todo'] };
 
 export const uid = () => {
@@ -35,7 +37,7 @@ export function defaults() {
     alarms: [],
     pomo: { work: 25, short: 5, long: 15, every: 4, sid: 'deep', breakSid: 'brk', on: false, phase: 'work', idx: 0, endAt: 0 },
     settings: {
-      theme: 'midnight', ga: .42, dayStart: 5, goalMin: 240, picker: 'slider', swMode: 'digital',
+      theme: 'pixel', look: LOOK, ga: .42, dayStart: 5, goalMin: 240, picker: 'slider', swMode: 'digital',
       tab: 'today', timerMode: 'timer', planMode: 'todo', swipe: true, maxSessionH: 6,
       haptics: true, tapSounds: null,
       sounds: { on: true, volume: .8, timer: 'chime', alarm: 'radar', pomo: 'marimba', vibrate: true, repeat: true },
@@ -114,7 +116,7 @@ function readTg(v, d) {
 function readSettings(v, d) {
   const o = obj(v), sounds = obj(o.sounds), legacyTab = LEGACY_TAB[o.tab];
   const base = {
-    theme: pick(LEGACY_THEME[o.theme] || o.theme, THEMES.map(t => t.id), d.theme), ga: num(o.ga, .12, .85, d.ga),
+    theme: o.look === LOOK ? pick(o.theme, THEMES.map(t => t.id), d.theme) : d.theme, look: LOOK, ga: num(o.ga, .12, .85, d.ga),
     dayStart: Math.round(num(o.dayStart, 0, 12, d.dayStart)), goalMin: num(o.goalMin, 0, 1440, d.goalMin),
     picker: pick(o.picker, ['slider', 'wheel'], d.picker), swMode: pick(o.swMode, ['digital', 'analog'], d.swMode),
     tab: pick(o.tab, TAB_IDS, d.tab), timerMode: pick(o.timerMode, ['timer', 'cycle', 'stopwatch'], d.timerMode), planMode: pick(o.planMode, ['todo', 'planner'], d.planMode),

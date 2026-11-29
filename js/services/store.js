@@ -27,7 +27,7 @@ export function saveNow() {
   if (erased) return;
   clearTimeout(saveTimer);
   saveTimer = 0;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); localStorage.setItem('clockOfMaster.theme', state.settings.theme); }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); localStorage.setItem('clockOfMaster.look', state.settings.theme); }
   catch (error) { console.error(error); onSaveError(error); }
 }
 export function update(change) {
@@ -53,5 +53,5 @@ export function eraseAll() {
   clearTimeout(saveTimer);
   saveTimer = 0;
   ['', '.corrupt'].forEach(suffix => localStorage.removeItem(STORAGE_KEY + suffix));
-  localStorage.removeItem('clockOfMaster.theme');
+  ['clockOfMaster.look', 'clockOfMaster.theme'].forEach(key => localStorage.removeItem(key));
 }

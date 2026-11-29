@@ -22,7 +22,7 @@ It opens full screen and works offline.
 | Plan | To-do list, 10-minute planner, add missed time |
 | Stats | Day, week and month charts, habits, flow, streaks |
 
-Five themes, built-in tones, your own sound files, backup and restore, and an optional daily Telegram report.
+Six themes (Pixel is the default), built-in tones, your own sound files, backup and restore, and an optional daily Telegram report.
 
 ## Haptics
 
@@ -36,7 +36,7 @@ Apple lets a web app ring only while it is open on screen. Use the Clock app as 
 
 ## Privacy
 
-No accounts, analytics, third-party scripts or web fonts. Data lives in the browser's storage on your device. The only outside connection is `api.telegram.org`, and only if you set up a bot. Backups never include your Telegram details.
+No accounts, analytics, third-party scripts or remote fonts. Data lives in the browser's storage on your device. The only outside connection is `api.telegram.org`, and only if you set up a bot. Backups never include your Telegram details.
 
 ## Development
 
@@ -51,4 +51,4 @@ npm run test:e2e     # iPhone, iPad and Android layouts
 npm run build:sw     # run after changing any shipped file
 ```
 
-The iPhone haptic technique is adapted from [ios-haptics](https://github.com/tijnjh/ios-haptics) (MIT).
+The iPhone haptic technique is adapted from [ios-haptics](https://github.com/tijnjh/ios-haptics) (MIT). The Pixel theme bundles [Geist Pixel](https://github.com/vercel/geist-font) (OFL, `fonts/OFL.txt`) and icons from [Pixelarticons](https://github.com/halfmage/pixelarticons) (MIT, `icons/LICENSE-pixelarticons.txt`).

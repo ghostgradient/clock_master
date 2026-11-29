@@ -20,6 +20,7 @@ export function dayDial(s, key, now) {
     <g>${a.list.map(x => html`<path data-key="${x.id}" d="${arcPath(200, 200, 160, ang(x.s0), Math.max(ang(x.e0), ang(x.s0) + .6))}" stroke="${colorOf(s, x.sid)}" stroke-width="26" fill="none" data-tip="${nameOf(s, x.sid)} · ${clockHM(x.s0)}–${clockHM(x.e0)} · ${hm(x.e0 - x.s0)}"/>`)}</g>
     <circle cx="200" cy="200" r="112" fill="none" stroke="var(--track)" stroke-width="5"/>
     ${pct ? html`<circle class="goal-ring" cx="200" cy="200" r="112" fill="none" stroke="var(--gold)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${f1(C)}" stroke-dashoffset="${f1(C * (1 - pct))}" transform="rotate(-90 200 200)"/>` : ''}
+    <g class="led" aria-hidden="true"><circle cx="200" cy="200" r="160"/><circle cx="200" cy="200" r="112"/></g>
     <g style="transform-origin:200px 200px;transform:rotate(${ang(now).toFixed(2)}deg)"><line x1="200" y1="52" x2="200" y2="20" stroke="var(--danger)" stroke-width="3" stroke-linecap="round"/><circle cx="200" cy="18" r="5" fill="var(--danger)"/></g>
     <text x="200" y="172" text-anchor="middle" class="dial-cap">Studied today</text><text x="200" y="219" text-anchor="middle" class="dial-total">${hms(a.study)}</text>
     <text x="200" y="250" text-anchor="middle" class="dial-cap">${goal ? `${Math.round(a.study / goal * 100)}% of ${hm(goal)}` : 'no goal set'}</text></svg>`;

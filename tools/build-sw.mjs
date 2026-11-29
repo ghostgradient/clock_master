@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 export function collect() {
   const walk = dir => readdirSync(root + dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]);
-  return ['index.html', 'manifest.webmanifest', ...['css', 'icons', 'js'].flatMap(walk)].filter(f => !/\/\./.test(f)).sort();
+  return ['index.html', 'manifest.webmanifest', ...['css', 'fonts', 'icons', 'js'].flatMap(walk)].filter(f => !/\/\.|\.txt$/.test(f)).sort();
 }
 export function render() {
   const files = collect(), template = readFileSync(`${root}tools/sw.template.js`, 'utf8'), hash = createHash('sha256').update(template);
