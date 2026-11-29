@@ -46,3 +46,11 @@ test('two timers on one subject: tracking lasts until the last one ends', () => 
   assert.equal(a.running.sid, 'deep'); assert.equal(total(K.finishTimers(a, m(15)).state), 15);
   assert.equal(total(K.finishTimers(s, m(90)).state), 15, 'also when both ended while the app was asleep');
 });
+test('a linked timer ends the focus cycle, as starting a subject does', () => {
+  let s = start(K.startCycle(defaults(), NOW), 10, m(1), 'reading');
+  assert.equal(s.pomo.on, false); s = K.finishTimers(s, m(30)).state;
+  assert.deepEqual([total(s, 'deep'), total(s, 'reading'), s.running], [1, 10, null]);
+  assert.ok(K.startTimer(K.startCycle(defaults(), NOW), { dur: MIN }, m(1)).pomo.on, 'an unlinked timer leaves the cycle alone');
+  const resumed = act(K.startCycle(act(start(defaults(), 10, NOW, 'reading'), 'pause', m(1)), m(2)), 'resume', m(3));
+  assert.equal(resumed.pomo.on, false); assert.equal(resumed.running.sid, 'reading');
+});

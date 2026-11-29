@@ -18,7 +18,7 @@ export const remaining = (t, now) => t.state === 'run' ? Math.max(0, t.endAt - n
 export function startTimer(s, { dur, label = '', sid = '', sound = '' }, now) {
   const timer = { id: uid(), label, dur, sid, sound, state: 'run', endAt: now + dur, remain: dur };
   const recents = [{ dur, label }, ...s.recents.filter(r => r.dur !== dur || r.label !== label)].slice(0, 8);
-  const base = sid ? startSubject(s, sid, now) : s;
+  const base = sid ? track(s, sid, now) : s;
   return { ...base, timers: [...base.timers, timer], recents };
 }
 const TIMER_MOVES = {
