@@ -75,7 +75,7 @@ html[data-theme=pixel] :is(.btn.go,.btn.go2){background:var(--accent);color:var(
 html[data-theme=pixel] .btn.stop{background:color-mix(in srgb,var(--danger) 20%,var(--panel));--edge:var(--danger)}
 html[data-theme=pixel] .pre{height:60px}
 html[data-theme=pixel] .chip.on{background:color-mix(in srgb,var(--accent) 16%,var(--panel));--edge:var(--accent);box-shadow:var(--step2),0 0 14px color-mix(in srgb,var(--accent) 28%,transparent)}
-html[data-theme=pixel] :is(.btn,.ibtn,.chip,.pre,.stepper button,.tab,.seg button,.play,.live-stop,.theme-card):active:not(:disabled){scale:1;transform:translateY(2px)}
+html[data-theme=pixel] :is(.btn,.ibtn,.chip,.pre,.stepper button,.seg button,.play,.live-stop,.theme-card):active:not(:disabled){scale:1;transform:translateY(2px)}
 html[data-theme=pixel] :is(.btn,.ibtn,.chip,.pre,.stepper button):active:not(:disabled){box-shadow:var(--step2);--edge:var(--accent)}
 html[data-theme=pixel] .chips{gap:12px;padding-block:5px}
 html[data-theme=pixel] .topbar>.row{gap:10px}
@@ -94,15 +94,12 @@ html[data-theme=pixel] :is(.list,.tcard,.city,.tg-prev){background:#0f1113;box-s
 html[data-theme=pixel] .tcard{margin-top:14px}
 html[data-theme=pixel] .banner{box-shadow:var(--step2);--edge:var(--gold);background:color-mix(in srgb,var(--gold) 10%,var(--panel))}
 html[data-theme=pixel] :is(.dots,.dot,.live-dot,.swatches button,.days button){border-radius:0}
-html[data-theme=pixel] .chk::before,html[data-theme=pixel] .wcol-box::before{border-radius:0}
+html[data-theme=pixel] .chk::before,html[data-theme=pixel] .wheel::before{border-radius:0}
 html[data-theme=pixel] .days .on{background:var(--accent);color:var(--accent-ink)}
 html[data-theme=pixel] .theme-card.on{box-shadow:inset 0 0 0 2px var(--accent)}
 html[data-theme=pixel] .pv,html[data-theme=pixel] .pv i{border-radius:0}
 
 /* ── tab bar, live pill, overlays ── */
-html[data-theme=pixel] .tabbar{border:0;border-radius:0;background:#08090a;box-shadow:var(--step3),0 10px 30px rgba(0,0,0,.6);--edge:#3a3f46}
-html[data-theme=pixel] :is(.tab,.tab-ind){border-radius:0}
-html[data-theme=pixel] .tab-ind{box-shadow:var(--lip);transition-timing-function:steps(6)}
 html[data-theme=pixel] .tab .ic{width:24px;height:24px}
 html[data-theme=pixel] .live{border-radius:0;background:#08090a;box-shadow:var(--step2),0 0 22px color-mix(in srgb,var(--accent) 20%,transparent);--edge:var(--accent)}
 html[data-theme=pixel] :is(.live-main,.live-stop){border-radius:0}
@@ -140,6 +137,8 @@ html[data-theme=pixel] .subj.on{background:color-mix(in srgb,var(--c) 14%,transp
 html[data-theme=pixel] .prog{height:8px;border-radius:0;-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);mask-image:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px)}
 html[data-theme=pixel] :is(.prog i,.strip,.strip.thin,.strip>i,.pgrid .c,.heat i,.lapbars i){border-radius:0}
 html[data-theme=pixel] .bar-fill{border-radius:0;-webkit-mask-image:repeating-linear-gradient(0deg,#000 0 6px,transparent 6px 8px);mask-image:repeating-linear-gradient(0deg,#000 0 6px,transparent 6px 8px)}
+html[data-theme=pixel] .wheel::before{background:#08090a;box-shadow:var(--step2);--edge:#3a3f46}
+html[data-theme=pixel] .sw-dots i{border-radius:0}
 html[data-theme=pixel] .ruler .track{border-radius:0;box-shadow:var(--step2)}
 html[data-theme=pixel] .ruler .fill{box-sizing:content-box;margin-left:-20px;padding-left:20px;background:repeating-linear-gradient(90deg,var(--accent) 0 6px,#0c0d0f 6px 8px);opacity:1;box-shadow:none}
 html[data-theme=pixel] .ruler .knob{width:28px;margin-left:-14px;border-radius:0;background:#f5f6f2;box-shadow:0 -2px 0 #f5f6f2,0 2px 0 #f5f6f2,-2px 0 0 #f5f6f2,2px 0 0 #f5f6f2,inset 0 -4px 0 rgba(0,0,0,.25)}
@@ -147,6 +146,7 @@ html[data-theme=pixel] .ruler:active .knob{scale:1;background:var(--accent)}
 html[data-theme=pixel] .chart rect{rx:0}
 
 @media (max-width:360px){
+  html[data-theme=pixel] .wcol>span{font-size:13px}
   html[data-theme=pixel] .topbar .dday b{white-space:nowrap}
   html[data-theme=pixel] .topbar .dday .cut{display:none}
   html[data-theme=pixel] .ph h2{font-size:16px}

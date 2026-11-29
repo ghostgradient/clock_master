@@ -37,9 +37,9 @@ export function defaults() {
     alarms: [],
     pomo: { work: 25, short: 5, long: 15, every: 4, sid: 'deep', breakSid: 'brk', on: false, phase: 'work', idx: 0, endAt: 0 },
     settings: {
-      theme: 'pixel', look: LOOK, ga: .42, dayStart: 5, goalMin: 240, picker: 'slider', swMode: 'digital',
+      theme: 'pixel', look: LOOK, ga: .42, dayStart: 5, goalMin: 240, timePicker: 'wheel', swMode: 'digital',
       tab: 'today', timerMode: 'timer', planMode: 'todo', swipe: true, maxSessionH: 6,
-      haptics: true, tapSounds: null,
+      haptics: true, tapSounds: null, wheelClicks: true,
       sounds: { on: true, volume: .8, timer: 'chime', alarm: 'radar', pomo: 'marimba', vibrate: true, repeat: true },
       customSounds: [],
       tg: { token: '', chat: '', chatName: '', bot: '', time: '23:30', auto: true, catchup: true, photo: true, weekly: true, since: '' },
@@ -118,10 +118,10 @@ function readSettings(v, d) {
   const base = {
     theme: o.look === LOOK ? pick(o.theme, THEMES.map(t => t.id), d.theme) : d.theme, look: LOOK, ga: num(o.ga, .12, .85, d.ga),
     dayStart: Math.round(num(o.dayStart, 0, 12, d.dayStart)), goalMin: num(o.goalMin, 0, 1440, d.goalMin),
-    picker: pick(o.picker, ['slider', 'wheel'], d.picker), swMode: pick(o.swMode, ['digital', 'analog'], d.swMode),
+    timePicker: pick(o.timePicker, ['slider', 'wheel'], d.timePicker), swMode: pick(o.swMode, ['digital', 'analog'], d.swMode),
     tab: pick(o.tab, TAB_IDS, d.tab), timerMode: pick(o.timerMode, ['timer', 'cycle', 'stopwatch'], d.timerMode), planMode: pick(o.planMode, ['todo', 'planner'], d.planMode),
     swipe: bool(o.swipe, d.swipe), maxSessionH: num(o.maxSessionH, 0, 24, d.maxSessionH),
-    haptics: bool(o.haptics, d.haptics), tapSounds: bool(o.tapSounds, d.tapSounds),
+    haptics: bool(o.haptics, d.haptics), tapSounds: bool(o.tapSounds, d.tapSounds), wheelClicks: bool(o.wheelClicks, d.wheelClicks),
     sounds: { on: bool(sounds.on, bool(o.sound, d.sounds.on)), volume: num(sounds.volume, 0, 1, d.sounds.volume), timer: match(sounds.timer, SOUND, d.sounds.timer), alarm: match(sounds.alarm, SOUND, d.sounds.alarm), pomo: match(sounds.pomo, SOUND, d.sounds.pomo), vibrate: bool(sounds.vibrate, true), repeat: bool(sounds.repeat, true) },
     customSounds: list(o.customSounds, readCustomSound) || [], tg: readTg(o.tg, d.tg),
     sent: readSent(o.sent), sentW: readSent(o.sentW), installed: num(o.installed, 0, TIME_MAX, 0), lastBackup: num(o.lastBackup, 0, TIME_MAX, 0), hintSwipe: num(o.hintSwipe, 0, 1, 0)

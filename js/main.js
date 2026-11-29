@@ -8,6 +8,7 @@ import { playSound, unlockAudio } from './services/sound.js';
 import { initSystem, notify } from './services/system.js';
 import { autoReport } from './services/telegram.js';
 import { initActions, onAct, onChange } from './ui/actions.js';
+import { initDock } from './ui/dock.js';
 import { closeFocus, drawFocus, focusOpen, initFocus, openFocus } from './ui/focus.js';
 import { dismissRing, ring, ringing } from './ui/ring.js';
 import { closeSheet, initSheet, sheetOpen } from './ui/sheet.js';
@@ -138,6 +139,7 @@ function boot() {
   initFocus();
   initTips();
   initSwipe();
+  initDock();
   initHaptics();
   subscribe(scheduleRefresh);
   watchOtherTabs();

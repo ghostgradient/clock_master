@@ -41,8 +41,20 @@ async function open(device, { state, ios = false, sw = false, theme } = {}) {
   await page.waitForSelector('.view.active .wrap');
   return { page, context, errors, stored: async () => { await page.waitForTimeout(350); return page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY); } };
 }
-const tab = (page, id) => page.click(`.tab[data-tab=${id}]`).then(() => page.waitForTimeout(330));
+/* Real coordinates: on iPhone the dock's drag cover takes the touch, not the tab button */
+async function tab(page, id, how = 'mouse') {
+  const b = await page.locator(`.tab[data-tab=${id}]`).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await (how === 'touch' ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  await page.waitForTimeout(330);
+}
 const settle = page => page.waitForTimeout(120);
+/* Drags one wheel column by whole rows and lets it settle without a flick */
+async function spin(page, unit, rows) {
+  await page.locator('#wheel').evaluate(w => w.scrollIntoView({ block: 'center' }));
+  const b = await page.locator(`.wcol[data-unit=${unit}]`).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, dy = -(rows * 36 + Math.sign(rows) * 6);
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + dy, { steps: 24 });
+  await page.waitForTimeout(150); await page.mouse.up(); await page.waitForTimeout(700);
+}
 const [PHONE] = DEVICES, IPAD = DEVICES[2], CHROME = DEVICES[4];
 
 for (const d of DEVICES) test(`${d.name}: every screen renders without errors or sideways overflow`, async () => {
@@ -102,6 +114,77 @@ test('haptics: every button on iOS carries a native switch label, taps act exact
   await context.close();
 });
 
+test('drag haptics: the iPhone switch covers each surface, flips once per detent and leaves taps working', async () => {
+  const { page, context, errors, stored } = await open(PHONE, { ios: true });
+  await tab(page, 'clock', 'touch');
+  assert.equal(await page.locator('.tab.active').getAttribute('data-tab'), 'clock', 'a dock tap reaches its tab through the cover');
+  await tab(page, 'timer', 'touch');
+  const run = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), wheel = document.querySelector('#wheel'), input = wheel.querySelector('.hx-drag input'), box = wheel.getBoundingClientRect();
+    const x = box.left + box.width / 2, y = box.top + box.height / 2, sides = [];
+    const fire = (type, dy) => {
+      const t = { identifier: 7, clientX: x, clientY: y + dy }, up = type === 'touchend', e = new Event(type, { bubbles: true });
+      Object.assign(e, { touches: up ? [] : [t], targetTouches: up ? [] : [t], changedTouches: [t] });
+      const p = { touchstart: 'pointerdown', touchmove: 'pointermove', touchend: 'pointerup' }[type];
+      input.dispatchEvent(new PointerEvent(p, { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y + dy, bubbles: true }));
+      input.dispatchEvent(e);
+      sides.push(Math.sign(parseFloat(input.style.transform.slice(11)) || 0));
+    };
+    wheel.setPointerCapture = () => {};
+    const top = document.elementFromPoint(x, y) === input, minute = () => Number(document.querySelector('.wcol[data-unit=m]').getAttribute('aria-valuenow'));
+    fire('touchstart', 0);
+    await wait(300);
+    fire('touchmove', -1);
+    const from = minute();
+    for (let i = 1; i <= 4; i++) { fire('touchmove', -6 - i * 36); await wait(40); fire('touchmove', -6 - i * 36 - 1); await wait(40); }
+    const moved = minute() - from;
+    fire('touchend', -151);
+    const hidden = input.style.display;
+    await wait(400);
+    return { top, sides: sides.filter((v, i) => v && v !== sides[i - 1]), moved, hidden, restored: input.style.display, wide: document.documentElement.scrollWidth <= innerWidth };
+  });
+  assert.deepEqual(run, { top: true, sides: [1, -1, 1, -1, 1], moved: 4, hidden: 'none', restored: '', wide: true });
+  await page.click('[data-value=\'"stopwatch"\']'); await settle(page);
+  assert.equal(await page.locator('.sw-face > .hx-drag input[switch]').count(), 1);
+  await page.locator('[data-act=sw][data-move=start]').tap(); await settle(page);
+  assert.equal((await stored()).sw.state, 'run');
+  await page.evaluate(() => document.documentElement.classList.add('no-haptics'));
+  await tab(page, 'today');
+  assert.equal(await page.locator('.tab.active').getAttribute('data-tab'), 'today', 'the dock works with haptics off');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+test('dock lens slides between tabs and the stopwatch face swipes, both with ticks', async () => {
+  const { page, context, errors, stored } = await open(CHROME);
+  await page.evaluate(() => { window.__buzz = 0; navigator.vibrate = () => { window.__buzz++; return true; }; });
+  const centre = async sel => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const drag = async (from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 30 }); await page.waitForTimeout(60); };
+  await drag(await centre('.tab[data-tab=today]'), await centre('.tab[data-tab=stats]'));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/dock-sliding.png` });
+  assert.equal(await page.locator('.tab.hot').getAttribute('data-tab'), 'stats');
+  await page.mouse.up(); await settle(page);
+  assert.equal(await page.locator('.tab.active').getAttribute('data-tab'), 'stats');
+  assert.equal(await page.locator('.tab.hot').count(), 0);
+  assert.ok(await page.evaluate(() => window.__buzz) >= 1);
+  await drag(await centre('.tab[data-tab=stats]'), await centre('.tab[data-tab=timer]')); await page.mouse.up(); await settle(page);
+  assert.equal(await page.locator('.tab.active').getAttribute('data-tab'), 'timer');
+  await page.waitForTimeout(450); await page.locator('.tab[data-tab=plan]').focus(); await page.keyboard.press('Enter'); await settle(page);
+  assert.equal(await page.locator('.tab.active').getAttribute('data-tab'), 'plan', 'the keyboard works after a slide');
+  await tab(page, 'clock'); assert.equal(await page.locator('.tab.active').getAttribute('data-tab'), 'clock', 'a tap still works after a slide');
+  await tab(page, 'timer');
+  await page.click('[data-value=\'"stopwatch"\']'); await settle(page);
+  const [x, y] = await centre('.sw-face');
+  await drag([x, y], [x - 120, y]); await page.mouse.up(); await settle(page);
+  assert.equal((await stored()).settings.swMode, 'analog');
+  await drag([x, y], [x - 120, y]); await page.mouse.up(); await settle(page);
+  assert.equal((await stored()).settings.swMode, 'analog', 'nothing past the last face');
+  await drag([x, y], [x + 30, y]); await page.mouse.up(); await settle(page);
+  assert.equal((await stored()).settings.swMode, 'analog', 'a short drag springs back');
+  await drag([x, y], [x + 120, y]); await page.mouse.up(); await settle(page);
+  assert.equal((await stored()).settings.swMode, 'digital');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
 test('upgrade keeps all data written by the old version', async () => {
   const now = Date.now();
   const state = { v: 1, subjects: [{ id: 'cp', name: 'My subject', color: '#2f3aa8', kind: 'study', goal: 240 }, { id: 'b', name: 'Rest', color: '#e6ee9c', kind: 'break', goal: 0 }], sessions: [{ id: 's1', sid: 'cp', start: now - 3 * H, end: now - 2 * H }], todos: [{ id: 't1', day: '2026-01-01', text: 'old task', sid: '', done: false }], ddays: [{ id: 'd1', name: 'Exam', date: '2099-01-01' }], cities: ['Asia/Tokyo'], alarms: [{ id: 'a1', time: '07:00', label: 'x', days: [1], on: true, last: '', sound: 'radar' }], settings: { theme: 'graphite', look: 3, tab: 'todo', goalMin: 300, sound: true, tg: { token: 'abc', chat: '5' } } };
@@ -136,6 +219,8 @@ test('a hostile backup cannot inject markup', async () => {
 test('timers: pickers, start, pause, ring queue, repeat and stop', async () => {
   const { page, context, errors, stored } = await open(PHONE);
   await tab(page, 'timer');
+  await page.click('[data-act=set][data-value=\'"slider"\']');
+  await settle(page);
   await page.click('[data-act=pick-nudge][data-min="5"]');
   await settle(page);
   assert.equal(await page.textContent('#pickOut'), '20:00');
@@ -161,21 +246,32 @@ test('timers: pickers, start, pause, ring queue, repeat and stop', async () => {
   assert.deepEqual((await stored()).timers.map(t => t.state), ['run']);
   await page.click('[data-act=set][data-value=\'"wheel"\']');
   await page.waitForTimeout(200);
-  await page.locator('.wcol[data-unit=m]').evaluate(c => { c.scrollTop = 44 * 42; });
-  await page.waitForTimeout(350);
-  assert.equal(await page.textContent('#pickOut'), '42:30');
+  await spin(page, 'm', 3);
+  assert.equal(await page.textContent('#pickOut'), '10:30');
+  await spin(page, 'm', -11);
+  assert.equal(await page.textContent('#pickOut'), '59:30', 'minutes loop past zero');
+  const m = await page.locator('.wcol[data-unit=m]').boundingBox();
+  await page.mouse.click(m.x + 20, m.y + m.height / 2 + 36);
+  await page.waitForTimeout(900);
+  assert.equal(await page.textContent('#pickOut'), '0:30', 'a tap moves to the tapped row');
+  await page.locator('.wcol[data-unit=h]').focus();
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(700);
+  assert.equal(await page.textContent('#pickOut'), '1:00:30');
+  assert.equal(await page.getAttribute('.wcol[data-unit=h]', 'aria-valuenow'), '1');
+  await page.click('[data-act=pick-clear]');
+  await page.waitForTimeout(1000);
+  assert.deepEqual([await page.textContent('#pickOut'), await page.getAttribute('.wcol[data-unit=s]', 'aria-valuenow')], ['0:00', '0']);
   assert.deepEqual(errors, []);
   await context.close();
 });
 test('re-renders while a timer runs do not fight the pickers, the date field or the update notice', async () => {
   const { page, context, errors } = await open(PHONE);
   await tab(page, 'timer');
-  await page.click('[data-act=set][data-value=\'"wheel"\']');
-  await page.waitForTimeout(200);
   await page.click('[data-act=timer-preset][data-dur="600000"]');
-  await page.evaluate(() => { const c = document.querySelector('.wcol[data-unit=h]'), add = c.addEventListener; window.__adds = 0; c.addEventListener = function (...a) { window.__adds++; return add.apply(this, a); }; });
-  await page.locator('.wcol[data-unit=h]').evaluate(c => { c.scrollTop = 44 * 3; });
-  await page.waitForTimeout(2600);
+  await page.evaluate(() => { const c = document.querySelector('#wheel'), add = c.addEventListener; window.__adds = 0; c.addEventListener = function (...a) { window.__adds++; return add.apply(this, a); }; });
+  await spin(page, 'h', 3);
+  await page.waitForTimeout(2300);
   assert.equal(await page.evaluate(() => window.__adds), 0, 'listeners are attached once');
   assert.equal(await page.textContent('#pickOut'), '3:15:00');
   await page.click('#ddChip');

@@ -26,7 +26,7 @@ Six themes (Pixel is the default), built-in tones, your own sound files, backup 
 
 ## Haptics
 
-- **iPhone:** every button and switch plays a system haptic. Web apps cannot vibrate during drags or while an alarm rings.
+- **iPhone (iOS 18 or later):** every button and switch plays a system haptic, and so do the time wheel, the slider, the stopwatch face and the dock while your finger moves. Dragging starts ticking after about a quarter of a second. Web apps cannot vibrate after the finger lifts or while an alarm rings, so a coasting wheel clicks instead.
 - **iPad:** has no haptic motor, so soft tap sounds are used instead.
 - **Android:** uses the vibration API.
 
@@ -51,4 +51,4 @@ npm run test:e2e     # iPhone, iPad and Android layouts
 npm run build:sw     # run after changing any shipped file
 ```
 
-The iPhone haptic technique is adapted from [ios-haptics](https://github.com/tijnjh/ios-haptics) (MIT). The Pixel theme bundles [Geist Pixel](https://github.com/vercel/geist-font) (OFL, `fonts/OFL.txt`) and icons from [Pixelarticons](https://github.com/halfmage/pixelarticons) (MIT, `icons/LICENSE-pixelarticons.txt`).
+The iPhone haptic technique is adapted from [ios-haptics](https://github.com/tijnjh/ios-haptics), and the drag technique from [haptick](https://github.com/jcruzfff/haptick) and [vibration](https://github.com/ilyassesalama/vibration) (all MIT). The Pixel theme bundles [Geist Pixel](https://github.com/vercel/geist-font) (OFL, `fonts/OFL.txt`) and icons from [Pixelarticons](https://github.com/halfmage/pixelarticons) (MIT, `icons/LICENSE-pixelarticons.txt`).

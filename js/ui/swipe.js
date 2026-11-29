@@ -5,7 +5,7 @@ import { buzz } from '../services/haptics.js';
 import { tapSound } from '../services/sound.js';
 import { TABS, currentTab, renderView, showTab, viewEl } from './shell.js';
 
-const BLOCK = '[data-noswipe],input,textarea,.ruler,.wheel', EDGE = 22, SLOP = 10, COMMIT = .28, FLICK = .45, MS = 240, RUBBER = .25;
+const BLOCK = '[data-noswipe],input,textarea,.ruler', EDGE = 22, SLOP = 10, COMMIT = .28, FLICK = .45, MS = 240, RUBBER = .25;
 let drag = null, settling = null;
 
 function neighbour(dir) { return TABS[TABS.findIndex(([id]) => id === currentTab()) + dir]?.[0]; }

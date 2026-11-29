@@ -1,0 +1,26 @@
+/* Liquid Glass dock, shared by every theme. The bar itself has no filter: a filtered parent would hide the page
+   from the lens. Layers, back to front: body (::before), bent edge, lens, tabs, rim light (::after). */
+.tabbar{--r:30px;--tint:color-mix(in srgb,var(--bg) calc(30% + var(--ga) * 46%),transparent);--rim:rgba(255,255,255,.62);--rim-dim:rgba(255,255,255,.1);--glow:rgba(255,255,255,.09);--lens:rgba(255,255,255,.15);--lens-rim:rgba(255,255,255,.4);--drop:0 10px 30px rgba(0,0,0,.42),0 2px 8px rgba(0,0,0,.28);--bend:blur(5px) brightness(1.35) saturate(200%);
+  border-radius:var(--r);box-shadow:var(--drop);touch-action:none;-webkit-user-select:none;user-select:none;transition:scale .35s var(--ease)}
+html[data-scheme=light] .tabbar{--rim:#fff;--rim-dim:rgba(255,255,255,.4);--glow:rgba(255,255,255,.5);--lens:rgba(255,255,255,.62);--lens-rim:#fff;--drop:0 10px 30px rgba(30,34,50,.18),0 2px 8px rgba(30,34,50,.1);--bend:blur(5px) brightness(1.08) saturate(190%)}
+.tabbar::before,.tabbar::after,.dock-edge{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.tabbar::before{z-index:-3;background:linear-gradient(var(--glow),transparent 42%),var(--tint);-webkit-backdrop-filter:blur(13px) saturate(185%);backdrop-filter:blur(13px) saturate(185%);box-shadow:inset 0 0 14px var(--glow),inset 0 -6px 14px -6px var(--glow)}
+.dock-edge{z-index:-2;-webkit-backdrop-filter:var(--bend);backdrop-filter:var(--bend);padding:5px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.tabbar::after{z-index:1;padding:1px;background:linear-gradient(135deg,var(--rim),var(--rim-dim) 32%,var(--rim-dim) 62%,var(--rim));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.tab{border-radius:calc(var(--r) - 5px);color:var(--text)}
+.tab.active{color:var(--dock-on,var(--text))}
+.tab-ind{position:absolute;left:0;top:0;z-index:-1;border-radius:calc(var(--r) - 5px);background:var(--lens);-webkit-backdrop-filter:brightness(1.15) saturate(140%);backdrop-filter:brightness(1.15) saturate(140%);box-shadow:inset 0 1px 1px var(--lens-rim),inset 0 0 0 .5px var(--rim-dim),inset 0 -5px 10px -5px var(--glow),0 2px 8px rgba(0,0,0,.14);pointer-events:none;transform:translate(var(--x,5px),var(--y,5px)) scale(var(--sx,1),var(--sy,1));transition:transform .42s cubic-bezier(.3,1.35,.5,1),width .4s var(--ease),height .4s var(--ease)}
+.tabbar.pressed{scale:1.015}
+.tabbar.pressed .tab-ind{--sx:1.05;--sy:1.05}
+.tabbar.sliding .tab-ind{--sx:1.14;--sy:1.1;transition:transform .09s ease-out}
+.tabbar.sliding .tab{scale:1}
+.tabbar.sliding .tab.active:not(.hot){color:var(--text)}
+.tabbar .tab.hot{color:var(--dock-on,var(--text))}
+.tabbar.sliding .tab.hot .ic{scale:1.1}
+.tab .ic{transition:scale .25s var(--ease)}
+html:is([data-theme=pixel],[data-theme=oled]) .tabbar{--dock-on:var(--accent);--lens:color-mix(in srgb,var(--accent) 13%,rgba(255,255,255,.09));--lens-rim:color-mix(in srgb,var(--accent) 55%,transparent)}
+html[data-theme=pixel] .tab .ic{width:24px;height:24px}
+@media (min-width:1000px) and (min-height:560px){.tabbar{--r:34px}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tabbar::before{background:color-mix(in srgb,var(--bg) 90%,var(--text))}}
+@media (prefers-reduced-transparency:reduce){.tabbar::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--bg) 92%,var(--text))}.dock-edge{display:none}.tab-ind{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-contrast:more){.tabbar{--tint:color-mix(in srgb,var(--bg) 92%,transparent)}}

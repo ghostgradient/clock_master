@@ -45,10 +45,13 @@ export function renderChrome() {
   document.documentElement.classList.toggle('has-live', !!live);
   if (live) morph(el, html`<button type="button" class="live-main" data-act="go" data-tab="${live.tab}" data-mode="${live.mode || ''}" aria-label="${live.name}, open"><i class="live-dot" style="background:${live.color}"></i><span class="cut">${live.name}</span><b class="num">${live.time}</b></button>${live.stop ? html`<button type="button" class="live-stop" data-act="${live.stop}" data-buzz="medium" aria-label="Stop" style="background:${live.color};color:${luminance(live.color) > .6 ? '#111' : '#fff'}">${icon('pause')}</button>` : ''}`);
 }
-function moveIndicator() {
+/* One transform holds both position and size: as separate properties, scale also scales the offset */
+export function placeLens(x, y) { const { style } = $('#tabInd'); style.setProperty('--x', `${x}px`); style.setProperty('--y', `${y}px`); }
+export function moveIndicator() {
   const tab = $('.tab.active'), ind = $('#tabInd');
   if (!tab) return;
-  Object.assign(ind.style, { transform: `translate(${tab.offsetLeft}px, ${tab.offsetTop}px)`, width: `${tab.offsetWidth}px`, height: `${tab.offsetHeight}px` });
+  placeLens(tab.offsetLeft, tab.offsetTop);
+  Object.assign(ind.style, { width: `${tab.offsetWidth}px`, height: `${tab.offsetHeight}px` });
 }
 export function showTab(id, { animate = true } = {}) {
   const changed = id !== current;

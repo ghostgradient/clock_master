@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/views.css">
 <link rel="stylesheet" href="css/pixel.css">
+<link rel="stylesheet" href="css/dock.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -35,7 +36,7 @@
   </header>
   <main id="main"><section class="view" id="v-today" aria-label="Today"></section><section class="view" id="v-timer" aria-label="Timer"></section><section class="view" id="v-clock" aria-label="Clock"></section><section class="view" id="v-plan" aria-label="Plan"></section><section class="view" id="v-stats" aria-label="Stats"></section></main>
   <div id="live" class="live" inert></div>
-  <nav class="tabbar" aria-label="Sections"><span class="tab-ind" id="tabInd" aria-hidden="true"></span><div id="tabs"></div></nav>
+  <nav class="tabbar" aria-label="Sections"><i class="dock-edge" aria-hidden="true"></i><span class="tab-ind" id="tabInd" aria-hidden="true"></span><div id="tabs"></div></nav>
 </div>
 <button type="button" id="scrim" data-act="sheet-close" data-no-haptic tabindex="-1" aria-label="Close"></button>
 <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1"><div id="grabber" aria-hidden="true"></div><div id="sheetBody"></div></div>

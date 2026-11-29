@@ -31,8 +31,8 @@ function appearance(st) {
   return html`<h3 class="list-h">Appearance</h3><div class="themes">${THEMES.map(t => html`<button type="button" class="theme-card ${st.theme === t.id ? 'on' : ''}" data-act="theme-set" data-id="${t.id}" aria-pressed="${st.theme === t.id ? 'true' : 'false'}"><span class="pv pv-${t.id}"><i></i></span>${t.name}</button>`)}</div><div class="list">${THEMES.find(t => t.id === st.theme).flat ? '' : html`<div class="li col"><span class="lt">Glass</span>${seg('set', GLASS, GLASS.map(g => g[0]).reduce((a, b) => Math.abs(b - st.ga) < Math.abs(a - st.ga) ? b : a), { ...path('settings.ga'), label: 'Glass' })}</div>`}${toggle('stSwipe', st.swipe, 'Swipe between tabs', path('settings.swipe'))}</div>`;
 }
 function touch(st) {
-  const note = isIPad() ? 'iPad has no haptic motor, so nothing can vibrate. Tap sounds stand in for it.' : isIPhone() ? 'Haptics play on every tap. They follow Settings → Sounds & Haptics → System Haptics. Apple does not allow them for drags or ringing alarms in web apps.' : '';
-  return block('Touch', html`${isIPad() ? '' : toggle('stHaptics', st.haptics, 'Haptics', path('settings.haptics'))}${toggle('stTap', tapSoundsOn(), 'Tap sounds', path('settings.tapSounds'))}`, note);
+  const note = isIPad() ? 'iPad has no haptic motor, so nothing can vibrate. Tap sounds stand in for it.' : isIPhone() ? 'Haptics play on taps and while your finger moves the time wheel, the slider, the stopwatch face or the dock. They follow Settings → Sounds & Haptics → System Haptics. Apple does not allow them after your finger lifts or for ringing alarms in web apps.' : '';
+  return block('Touch', html`${isIPad() ? '' : toggle('stHaptics', st.haptics, 'Haptics', path('settings.haptics'))}${toggle('stTap', tapSoundsOn(), 'Tap sounds', path('settings.tapSounds'))}${toggle('stWheel', st.wheelClicks, 'Time wheel clicks', path('settings.wheelClicks'))}`, note);
 }
 function day(st) {
   const notif = 'Notification' in window ? Notification.permission : 'unsupported';
