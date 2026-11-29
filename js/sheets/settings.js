@@ -1,6 +1,7 @@
 import { html } from '../lib/html.js';
 import { MIN, hm, pad } from '../lib/time.js';
 import { toBackup } from '../core/backup.js';
+import { withoutCredentials } from '../core/saved.js';
 import { THEMES, isChat, isToken } from '../core/state.js';
 import { todayKey } from '../core/sessions.js';
 import { eraseCopies } from '../services/backups.js';
@@ -9,7 +10,7 @@ import { isIOS, isIPad, isIPhone } from '../services/haptics.js';
 import { soundName, tapSoundsOn } from '../services/sound.js';
 import { checkToken, findChat, sendReport, sendText, telegramReady } from '../services/telegram.js';
 import { dailyReport } from '../services/report.js';
-import { eraseAll, getState, update } from '../services/store.js';
+import { eraseAll, getState, releaseUnreadable, unreadableCopies, update } from '../services/store.js';
 import { exportFile, isStandalone } from '../services/system.js';
 import { onAct, onChange } from '../ui/actions.js';
 import { btn, seg, stepper, toggle } from '../ui/components.js';
@@ -52,7 +53,7 @@ function telegram(s) {
     ${ready ? html`${toggle('tgAuto', t.auto, 'Send automatically', { ...path('settings.tg.auto'), small: 'While the app is open' })}${row('Send at', html`<input class="inp num short" type="time" id="tgTime" data-change="tg-field" data-field="time" value="${t.time}" aria-label="Send at">`)}${toggle('tgCatch', t.catchup, 'Catch up missed days', { ...path('settings.tg.catchup'), small: 'Up to 3 days back' })}${toggle('tgWeek', t.weekly, 'Week summary on Sunday', path('settings.tg.weekly'))}${toggle('tgPhoto', t.photo, 'Attach day image', path('settings.tg.photo'))}<div class="li wrapf">${b('tg-test', 'Test')}${b('send-report', 'Send today', { cls: 'sm pri' })}${b('send-week', 'Send week')}${b('tg-preview', preview ? 'Hide' : 'Preview')}</div>` : ''}`, 'Open your bot in Telegram and press Start, paste the token, then tap Find. If the bot already runs on a server, paste your ID from @userinfobot instead.')}${preview && ready ? html`<pre class="tg-prev">${dailyReport(s, todayKey(s)).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '’').replace(/&amp;/g, '&')}</pre>` : ''}`;
 }
 function data(s) {
-  return block('Data', html`${row('Backup', html`<span class="row">${btn('export', 'Export', { cls: 'sm' })}${btn('import', 'Import', { cls: 'sm' })}</span><input type="file" id="importFile" accept="application/json,.json" hidden data-change="import-file">`, `${s.sessions.length} sessions · ${s.todos.length} tasks`)}${row('Demo data', s.sessions.some(x => x.demo) ? btn('demo-clear', 'Clear', { cls: 'sm' }) : btn('demo-load', 'Load', { cls: 'sm' }))}${row('Erase everything', btn('erase', 'Erase', { cls: 'sm bad', buzz: 'warning' }))}`, 'Everything stays on this device. No accounts, no analytics, no third-party scripts. The only outside connection is Telegram, if you set it up.');
+  return block('Data', html`${row('Backup', html`<span class="row">${btn('export', 'Export', { cls: 'sm' })}${btn('import', 'Import', { cls: 'sm' })}</span><input type="file" id="importFile" accept="application/json,.json" hidden data-change="import-file">`, `${s.sessions.length} sessions · ${s.todos.length} tasks`)}${unreadableCopies().length ? row('Unreadable data', btn('export-unreadable', 'Export copy', { cls: 'sm' }), 'A copy of saved data that could not be opened') : ''}${row('Demo data', s.sessions.some(x => x.demo) ? btn('demo-clear', 'Clear', { cls: 'sm' }) : btn('demo-load', 'Load', { cls: 'sm' }))}${row('Erase everything', btn('erase', 'Erase', { cls: 'sm bad', buzz: 'warning' }))}`, 'Everything stays on this device. No accounts, no analytics, no third-party scripts. The only outside connection is Telegram, if you set it up.');
 }
 export function openSettings() {
   preview = false;
@@ -84,6 +85,12 @@ onChange({
     catch (error) { toast(error instanceof SyntaxError ? 'That file is not a backup' : error.message, { ms: 4000 }); }
   }
 });
+export async function exportUnreadable() {
+  const raw = unreadableCopies().at(-1);
+  if (raw === undefined || !await exportFile(`clock-of-master-unreadable-${todayKey(getState())}.json`, withoutCredentials(raw))) return;
+  releaseUnreadable();
+  toast('Copy exported without your Telegram details');
+}
 export async function exportBackup() {
   const s = getState(), done = await exportFile(`clock-of-master-${todayKey(s)}.json`, JSON.stringify(toBackup(s, Date.now()), null, 1));
   if (!done) return;
@@ -108,6 +115,7 @@ onAct({
   'send-report': () => guarded(() => send({ kind: 'day', key: todayKey(getState()), late: false })),
   'send-week': () => guarded(() => send({ kind: 'week', key: todayKey(getState()) })),
   export: () => exportBackup().catch(error => toast(`Export failed: ${error.message}`)),
+  'export-unreadable': () => exportUnreadable().catch(error => toast(`Export failed: ${error.message}`)),
   import: () => document.getElementById('importFile')?.click(),
   erase: () => confirmSheet({ title: 'Erase everything?', body: 'All sessions, tasks, timers, sounds, settings and automatic copies on this device are deleted. Export a backup first if you want to keep them.', ok: 'Erase', danger: true, back: openSettings, run: async () => { eraseAll(); await Promise.all([eraseCustomSounds(), eraseCopies()]); location.reload(); } })
 });

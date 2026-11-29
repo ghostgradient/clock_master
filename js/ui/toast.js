@@ -3,20 +3,37 @@ import { html } from '../lib/html.js';
 import { morph } from '../lib/morph.js';
 import { onAct } from './actions.js';
 
-let timer = 0, action = null, sticky = null;
-/* A sticky toast (ms: 0) comes back after a normal one has had its time */
+let timer = 0, shown = null, sticky = [];
+/* Sticky toasts (ms: 0) come back after a normal one has had its time, newest first */
 function hide() {
   clearTimeout(timer);
+  shown = null;
   $('#toast').classList.remove('on');
-  if (sticky && action !== sticky.options.run) toast(sticky.message, sticky.options);
+  if (sticky.length) show(sticky.at(-1));
 }
-export function toast(message, options = {}) {
-  const { ms = 2600, label, run } = options;
-  if (!ms) sticky = { message, options };
-  action = run || null;
+function show(item) {
+  const { message, ms, label } = item;
+  shown = item;
   morph($('#toast'), html`<span>${message}</span>${label ? html`<button type="button" data-act="toast-run">${label}</button>` : ''}`);
   $('#toast').classList.add('on');
   clearTimeout(timer);
   if (ms) timer = setTimeout(hide, ms);
 }
-onAct({ 'toast-run': () => { const fn = action; if (sticky && fn === sticky.options.run) sticky = null; hide(); fn?.(); } });
+export function toast(message, { ms = 2600, label, run, key = message, stay = false } = {}) {
+  const item = { message, ms, label, run, key, stay };
+  if (!ms) sticky = [...sticky.filter(x => x.key !== key), item];
+  show(item);
+}
+export function clearSticky(key) {
+  sticky = sticky.filter(x => x.key !== key);
+  if (shown && !shown.ms && shown.key === key) hide();
+}
+/* `stay` keeps a sticky toast up after its button: only clearSticky() ends it */
+onAct({
+  'toast-run': () => {
+    const item = shown;
+    if (item && !item.stay) sticky = sticky.filter(x => x !== item);
+    hide();
+    item?.run?.();
+  }
+});

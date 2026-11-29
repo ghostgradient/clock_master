@@ -23,7 +23,7 @@ import { statsView } from './views/stats.js';
 import { timerView } from './views/timer.js';
 import { todayView } from './views/today.js';
 import './sheets/lists.js';
-import { exportBackup } from './sheets/settings.js';
+import { exportBackup, exportUnreadable } from './sheets/settings.js';
 
 const VIEWS = { today: todayView, timer: timerView, clock: clockView, plan: planView, stats: statsView };
 const TICK = 250, REPORT_EVERY = 60e3, BACKUP_EVERY = 21 * DAY, BACKUP_MIN = 40;
@@ -128,8 +128,13 @@ function nudges() {
   if (sessions.filter(x => !x.demo).length > BACKUP_MIN && Date.now() - Math.max(settings.lastBackup, settings.installed) > BACKUP_EVERY)
     setTimeout(() => toast('It has been a while since your last backup', { ms: 8000, label: 'Export', run: exportBackup }), 6000);
 }
+function warn(problem) {
+  if (problem === 'unreadable') toast('Some saved data could not be read. A copy was kept.', { ms: 0, label: 'Export copy', run: exportUnreadable });
+  if (problem === 'uncopied') toast('Saved data could not be read and there is no room for a copy. Nothing is saved until you export it.', { ms: 0, label: 'Export copy', run: exportUnreadable });
+  if (problem === 'blocked') toast('Storage is blocked, so changes will not be saved.', { ms: 0, key: 'save', label: 'Export', run: exportBackup, stay: true });
+}
 function boot() {
-  load();
+  const problem = load();
   update(s => armAlarms(s.settings.installed ? s : setIn(s, 'settings.installed', Date.now()), Date.now()));
   setSaveErrorHandler(() => toast('Storage is full or blocked. Export a backup in Settings', { ms: 6000 }));
   applyAppearance();
@@ -155,6 +160,7 @@ function boot() {
   setInterval(tick, TICK);
   tick();
   nudges();
+  warn(problem);
 }
 try { boot(); }
 catch (error) {

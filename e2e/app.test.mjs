@@ -207,12 +207,50 @@ test('upgrade keeps all data written by the old version', async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
-test('unreadable storage is kept aside instead of being destroyed', async () => {
+const copies = page => page.evaluate(k => Object.keys(localStorage).filter(x => x.startsWith(`${k}.corrupt.`)).sort().map(x => localStorage.getItem(x)), KEY);
+const reloadWith = async (page, raw) => { await page.evaluate(([k, v]) => { window.dispatchEvent(new Event('pagehide')); localStorage.setItem(k, v); }, [KEY, raw]); await page.reload(); await page.waitForSelector('.view.active .wrap'); };
+test('unreadable storage is kept aside, announced and can be exported without credentials', async () => {
+  const { page, context, errors, stored } = await open(PHONE), raws = ['{broken', 'null', '{"sessions":{},"settings":{"tg":{"token":"123:SECRET"}}}', '{"sessions":[{"id":"x"}]}'];
+  for (const raw of raws) {
+    await reloadWith(page, raw);
+    assert.equal((await copies(page)).at(-1), raw);
+    assert.match(await page.textContent('#toast.on'), /could not be read.*Export copy/);
+  }
+  assert.deepEqual(await copies(page), raws.slice(1), 'the three newest copies stay');
+  await page.waitForTimeout(6500);
+  assert.match(await page.textContent('#toast.on'), /could not be read/, 'the message stays');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=toast-run]')]);
+  const { readFileSync } = await import('node:fs');
+  assert.equal(readFileSync(await download.path(), 'utf8'), raws[3]);
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('#toast.on >> text=could not be read').count(), 0);
+  await page.click('#setBtn'); await page.waitForSelector('[data-act=export-unreadable]');
+  assert.equal((await stored()).sessions.length, 0);
+  assert.deepEqual(errors.filter(e => !/could not be read/.test(e)), []);
+  await context.close();
+});
+test('an unreadable save is never overwritten while there is no room for a copy', async () => {
+  const { page, context, stored } = await open(PHONE);
+  await page.addInitScript(() => { const real = Storage.prototype.setItem; window.__full = true; Storage.prototype.setItem = function (k, v) { if (window.__full && k !== 'seeded') throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); }; });
+  await reloadWith(page, '{broken');
+  await page.click('[data-act=toggle-subject]'); await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(k => localStorage.getItem(k), KEY), '{broken');
+  assert.match(await page.evaluate(async () => { const s = await import('./js/services/store.js'); return s.unreadableCopies().join(); }), /\{broken/, 'it can still be exported');
+  await page.evaluate(() => { window.__full = false; });
+  await page.click('[data-act=toggle-subject] >> nth=1');
+  assert.equal((await stored()).running.sid, 'practice');
+  assert.deepEqual(await copies(page), ['{broken']);
+  await context.close();
+});
+test('blocked storage runs in memory with a warning instead of failing to start', async () => {
   const { page, context } = await open(PHONE);
-  await page.evaluate(k => { window.dispatchEvent(new Event('pagehide')); localStorage.setItem(k, '{broken'); }, KEY);
-  await page.reload();
-  await page.waitForSelector('.view.active .wrap');
-  assert.equal(await page.evaluate(k => localStorage.getItem(`${k}.corrupt`), KEY), '{broken');
+  await page.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }); });
+  await page.reload(); await page.waitForSelector('.view.active .wrap');
+  assert.match(await page.textContent('#toast.on'), /blocked.*not be saved.*Export/);
+  await page.click('[data-act=toggle-subject]');
+  await page.waitForSelector('.subj.on');
+  await page.waitForTimeout(7500);
+  assert.match(await page.textContent('#toast.on'), /blocked|not saved/);
   await context.close();
 });
 test('a hostile backup cannot inject markup', async () => {
