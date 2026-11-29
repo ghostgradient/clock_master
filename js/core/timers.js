@@ -54,8 +54,8 @@ export function finishTimers(s, now) {
   const done = s.timers.filter(t => t.state === 'run' && now >= t.endAt);
   if (!done.length) return { state: s, done };
   const ids = new Set(done.map(t => t.id));
-  const stopper = done.find(t => t.sid && s.running?.sid === t.sid && !s.pomo.on && t.endAt > s.running.start);
-  const base = stopper ? stopRunning(s, stopper.endAt) : s;
+  const ends = s.running && !s.pomo.on && !othersTrack(s, s.running.sid, ids) ? done.filter(t => t.sid === s.running.sid && t.endAt > s.running.start).map(t => t.endAt) : [];
+  const base = ends.length ? stopRunning(s, Math.max(...ends)) : s;
   return {
     done,
     state: { ...base, timers: base.timers.map(t => ids.has(t.id) ? { ...t, state: 'done', remain: 0 } : t), timerLog: [...base.timerLog, ...done.map(t => ({ t: t.endAt, dur: t.dur, label: t.label }))].slice(-500) }

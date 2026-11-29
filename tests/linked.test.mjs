@@ -41,3 +41,8 @@ test('undoing a cancelled linked timer tracks again', () => {
   assert.equal(K.uncancel(C.startSubject(gone, 'reading', m(4)), undo, s.timers[0], true, m(4)).running.sid, 'reading');
   assert.equal(K.uncancel(gone, undo, s.timers[0], true, m(11)).running, null);
 });
+test('two timers on one subject: tracking lasts until the last one ends', () => {
+  const s = start(start(defaults(), 5), 15), a = K.finishTimers(s, m(5)).state;
+  assert.equal(a.running.sid, 'deep'); assert.equal(total(K.finishTimers(a, m(15)).state), 15);
+  assert.equal(total(K.finishTimers(s, m(90)).state), 15, 'also when both ended while the app was asleep');
+});
