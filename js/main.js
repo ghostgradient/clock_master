@@ -17,7 +17,7 @@ import { TABS, currentTab, initShell, refresh, renderChrome, renderView, showTab
 import { initSwipe } from './ui/swipe.js';
 import { applyAppearance, cycleTheme } from './ui/theme.js';
 import { initTips } from './ui/tips.js';
-import { clearSticky, hasSticky, toast } from './ui/toast.js';
+import { clearSticky, hasSticky, toast, toastWhenQuiet } from './ui/toast.js';
 import { clockView } from './views/clock.js';
 import { planView } from './views/plan.js';
 import { statsView } from './views/stats.js';
@@ -143,11 +143,10 @@ function onKey(e) {
 function nudges() {
   const { settings, sessions } = getState();
   if (!settings.hintSwipe && 'ontouchstart' in window) {
-    setTimeout(() => toast('Tip: swipe left or right to change tabs', { ms: 4200 }), 2200);
-    update(s => setIn(s, 'settings.hintSwipe', 1));
+    toastWhenQuiet('Tip: swipe left or right to change tabs', { ms: 4200, onShow: () => update(s => setIn(s, 'settings.hintSwipe', 1)) }, 2200);
   }
   if (sessions.filter(x => !x.demo).length > BACKUP_MIN && Date.now() - Math.max(settings.lastBackup, settings.installed) > BACKUP_EVERY)
-    setTimeout(() => toast('It has been a while since your last backup', { ms: 8000, label: 'Export', run: exportBackup }), 6000);
+    toastWhenQuiet('It has been a while since your last backup', { ms: 8000, label: 'Export', run: exportBackup }, 6000);
 }
 function unsaved() {
   if (!hasSticky('save')) toast('Changes are not saved: storage is full or blocked. Export a backup.', { ms: 0, key: 'save', label: 'Export', run: () => exportBackup().catch(error => console.error(error)), stay: true });

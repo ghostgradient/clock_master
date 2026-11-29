@@ -389,6 +389,19 @@ test('a double tap deletes one thing, and every deletion can be undone, one afte
   assert.deepEqual(errors, []);
   await context.close();
 });
+test('the first-run swipe tip waits for Undo instead of replacing it, then still appears', async () => {
+  const { page, context, stored } = await open(PHONE, { state: { sessions: [], timers: [{ id: 't', dur: 9e5, state: 'pause', endAt: 0, remain: 9e5 }] } });
+  await page.waitForTimeout(700);
+  await tab(page, 'timer');
+  await page.click('.tcard [data-move=cancel]');
+  await page.waitForTimeout(2600);
+  assert.match(await page.textContent('#toast.on'), /Undo/);
+  await page.click('#toast.on [data-act=toast-run]');
+  assert.equal((await stored()).timers.length, 1);
+  await page.waitForSelector('#toast.on >> text=Tip: swipe', { timeout: 9000 });
+  assert.equal((await stored()).settings.hintSwipe, 1);
+  await context.close();
+});
 test('timers: pickers, start, pause, ring queue, repeat and stop', async () => {
   const { page, context, errors, stored } = await open(PHONE);
   await tab(page, 'timer');
@@ -592,7 +605,7 @@ test('focus mode, themes, swipe and keyboard', async () => {
 });
 test('telegram: a failed photo never causes a second text, and the token goes nowhere else', async () => {
   const token = `12345678:${'A'.repeat(35)}`, now = Date.now();
-  const { page, context, stored } = await open(IPAD, { state: { sessions: [{ id: 's', sid: 'deep', start: now - 2 * H, end: now - H }], settings: { dayStart: 0, tg: { token, chat: '42', time: '00:00', auto: false, photo: true }, hintSwipe: 1 } }, telegram: { sendPhoto: { ok: false, description: 'boom' } } });
+  const { page, context, stored } = await open(IPAD, { state: { sessions: [{ id: 's', sid: 'deep', start: now - 2 * H, end: now - H }], settings: { dayStart: 0, tg: { token, chat: '42', time: '00:00', auto: false, photo: true } } }, telegram: { sendPhoto: { ok: false, description: 'boom' } } });
   const others = [];
   page.on('request', r => { if (!r.url().startsWith(base) && !/^(data|blob):/.test(r.url())) others.push(r.url()); });
   await page.click('#setBtn'); await page.waitForTimeout(400);

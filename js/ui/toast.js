@@ -3,6 +3,7 @@ import { html } from '../lib/html.js';
 import { morph } from '../lib/morph.js';
 import { onAct } from './actions.js';
 
+const QUIET_RETRY = 2000;
 let timer = 0, shown = null, sticky = [];
 /* Sticky toasts (ms: 0) come back after a normal one has had its time, newest first */
 function hide() {
@@ -23,6 +24,10 @@ export function toast(message, { ms = 2600, label, run, key = message, stay = fa
   const item = { message, ms, label, run, key, stay };
   if (!ms) sticky = [...sticky.filter(x => x.key !== key), item];
   show(item);
+}
+/* For tips that can wait: never takes the place of a message or an Undo button */
+export function toastWhenQuiet(message, options, ms) {
+  setTimeout(() => { if (shown) toastWhenQuiet(message, options, QUIET_RETRY); else { toast(message, options); options.onShow?.(); } }, ms);
 }
 export const hasSticky = key => sticky.some(x => x.key === key);
 export function clearSticky(key) {
