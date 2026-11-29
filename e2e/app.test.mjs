@@ -1,8 +1,8 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { chromium, webkit } from 'playwright';
 import { serve } from '../tools/serve.mjs';
+import { fakeTelegram, launchBrowsers, refusingProxy } from './harness.mjs';
 
 const SHOTS = process.env.SHOTS, KEY = 'clockOfMaster.v1', H = 36e5;
 const DEVICES = [
@@ -13,19 +13,19 @@ const DEVICES = [
   { name: 'chrome-phone', engine: 'chromium', viewport: { width: 412, height: 915 } }
 ];
 const TABS = ['today', 'timer', 'clock', 'plan', 'stats'];
-let server, base;
-const browsers = {};
+let server, base, proxy, browsers;
 before(async () => {
   server = await serve();
   base = `http://127.0.0.1:${server.address().port}/`;
-  browsers.webkit = await webkit.launch();
-  browsers.chromium = await chromium.launch();
+  proxy = await refusingProxy();
+  browsers = await launchBrowsers(proxy.options);
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 });
-after(async () => { await Promise.all(Object.values(browsers).map(b => b.close())); server.close(); });
+after(async () => { await Promise.all(Object.values(browsers).map(b => b.close())); server.close(); proxy.server.close(); assert.deepEqual(proxy.attempts.filter(a => !a.includes('.invalid')), [], 'no page tried to reach another host'); });
 
-async function open(device, { state, ios = false, sw = false, theme } = {}) {
-  const context = await browsers[device.engine].newContext({ viewport: device.viewport, userAgent: device.ua, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: sw ? 'allow' : 'block' });
+async function open(device, { state, ios = false, sw = false, theme, telegram = {} } = {}) {
+  const context = await browsers[device.engine].newContext({ proxy: proxy.options, viewport: device.viewport, userAgent: device.ua, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: sw ? 'allow' : 'block' });
+  await context.addInitScript(fakeTelegram, telegram);
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -57,6 +57,17 @@ async function spin(page, unit, rows) {
 }
 const [PHONE] = DEVICES, IPAD = DEVICES[2], CHROME = DEVICES[4];
 
+for (const engine of ['webkit', 'chromium']) test(`${engine}: no page or worker can reach another host`, async () => {
+  const context = await browsers[engine].newContext({ proxy: proxy.options, serviceWorkers: 'block' }), page = await context.newPage(), host = `probe-${engine}.invalid`;
+  await page.goto(`${base}nope`);
+  assert.equal(await page.evaluate(() => fetch('/index.html').then(r => r.status)), 200, 'the local server is reachable');
+  const before = proxy.attempts.length;
+  for (const url of [`https://${host}/`, `http://${host}/`]) assert.equal(await page.evaluate(u => fetch(u, { mode: 'no-cors' }).then(() => 'reached', () => 'refused'), url), 'refused', url);
+  assert.ok(proxy.attempts.slice(before).some(a => a.includes(host)), 'the request was stopped by the refusing proxy');
+  const worker = await page.evaluate(u => new Promise(resolve => { const w = new Worker(URL.createObjectURL(new Blob([`fetch('${u}', { mode: 'no-cors' }).then(() => postMessage('reached'), () => postMessage('refused'))`]))); w.onmessage = e => resolve(e.data); }), `https://worker.${host}/`);
+  assert.equal(worker, 'refused');
+  await context.close();
+});
 for (const d of DEVICES) test(`${d.name}: every screen renders without errors or sideways overflow`, async () => {
   const { page, context, errors } = await open(d);
   await tab(page, 'stats');
@@ -416,14 +427,12 @@ test('focus mode, themes, swipe and keyboard', async () => {
 });
 test('telegram: a failed photo never causes a second text, and the token goes nowhere else', async () => {
   const token = `12345678:${'A'.repeat(35)}`, now = Date.now();
-  const { page, context, stored } = await open(IPAD, { state: { sessions: [{ id: 's', sid: 'deep', start: now - 2 * H, end: now - H }], settings: { dayStart: 0, tg: { token, chat: '42', time: '00:00', auto: false, photo: true } } } });
-  const hits = [];
-  await page.route('https://api.telegram.org/**', route => { const m = route.request().url().split('/').pop(); hits.push(m); route.fulfill({ status: m === 'sendPhoto' ? 500 : 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(m === 'sendPhoto' ? { ok: false, description: 'boom' } : { ok: true, result: {} }) }); });
+  const { page, context, stored } = await open(IPAD, { state: { sessions: [{ id: 's', sid: 'deep', start: now - 2 * H, end: now - H }], settings: { dayStart: 0, tg: { token, chat: '42', time: '00:00', auto: false, photo: true }, hintSwipe: 1 } }, telegram: { sendPhoto: { ok: false, description: 'boom' } } });
   const others = [];
-  page.on('request', r => { if (!r.url().startsWith(base) && !r.url().startsWith('https://api.telegram.org') && !/^(data|blob):/.test(r.url())) others.push(r.url()); });
+  page.on('request', r => { if (!r.url().startsWith(base) && !/^(data|blob):/.test(r.url())) others.push(r.url()); });
   await page.click('#setBtn'); await page.waitForTimeout(400);
   await page.click('[data-act=send-report] >> nth=-1'); await page.waitForTimeout(1200);
-  assert.deepEqual(hits, ['sendMessage', 'sendPhoto']);
+  assert.deepEqual(await page.evaluate(() => window.__tg), ['sendMessage', 'sendPhoto']);
   assert.equal(Object.keys((await stored()).settings.sent).length, 1);
   assert.match(await page.textContent('#toast'), /image failed/);
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=export]')]);
