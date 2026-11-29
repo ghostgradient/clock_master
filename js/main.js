@@ -139,7 +139,7 @@ function warn(problem) {
 function boot() {
   const problem = load();
   update(s => armAlarms(s.settings.installed ? s : setIn(s, 'settings.installed', Date.now()), Date.now()));
-  setSaveHandlers({ failed: unsaved, saved: () => clearSticky('save') });
+  setSaveHandlers({ failed: unsaved, saved: () => clearSticky('save'), erased: () => location.reload() });
   keepSaving();
   applyAppearance();
   initShell(VIEWS);

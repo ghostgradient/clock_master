@@ -315,6 +315,26 @@ test('a restore that does not fit, or cannot be copied first, changes nothing', 
   assert.deepEqual((await stored()).sessions.map(x => x.id), ['mine']);
   await context.close();
 });
+async function secondWindow(context) { const other = await context.newPage(); await other.goto(base); await other.waitForSelector('.view.active .wrap'); return other; }
+const inStore = (page, change, arg) => page.evaluate(`import('./js/services/store.js').then(m => { m.update(s => (${change})(s, ${JSON.stringify(arg)})); })`);
+const addTodoIn = (page, id) => inStore(page, '(s, id) => ({ ...s, todos: [...s.todos, { id, day: "2026-01-01", text: id, sid: "", done: false, doneAt: 0 }] })', id);
+for (const d of [IPAD, CHROME]) test(`${d.engine}: two windows keep each other’s changes`, async () => {
+  const { page, context, errors, stored } = await open(d), other = await secondWindow(context);
+  for (let i = 0; i < 4; i++) { await Promise.all([addTodoIn(page, `a${i}`), addTodoIn(other, `b${i}`)]); await page.waitForTimeout(i * 70); }
+  await page.waitForTimeout(700);
+  const want = ['a0', 'a1', 'a2', 'a3', 'b0', 'b1', 'b2', 'b3'], ids = p => p.evaluate(async () => (await import('./js/services/store.js')).getState().todos.map(t => t.id).sort());
+  for (const have of [await ids(page), await ids(other), (await stored()).todos.map(t => t.id).sort()]) assert.deepEqual(have, want);
+  await page.click('[data-act=toggle-subject] >> nth=0'); await other.click('[data-act=toggle-subject] >> nth=1'); await page.waitForTimeout(1300);
+  await other.click('[data-act=toggle-subject] >> nth=2'); await page.waitForTimeout(500);
+  assert.equal((await stored()).running.sid, 'reading');
+  assert.ok((await stored()).sessions.some(x => x.sid === 'practice' && x.end - x.start > 1000));
+  await page.click('#setBtn'); await page.waitForTimeout(400); await page.click('[data-act=erase]'); await page.waitForTimeout(200);
+  await Promise.all([page.waitForNavigation(), other.waitForNavigation(), page.click('[data-act=confirm-yes]')]);
+  await page.waitForTimeout(800);
+  assert.deepEqual([(await stored())?.sessions.length ?? 0, await ids(page), await ids(other)], [0, [], []]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
 test('timers: pickers, start, pause, ring queue, repeat and stop', async () => {
   const { page, context, errors, stored } = await open(PHONE);
   await tab(page, 'timer');

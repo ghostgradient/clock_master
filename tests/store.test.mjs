@@ -32,7 +32,7 @@ test('starting or stopping anything is saved at once; other edits wait a moment'
 test('a failed save stays unsaved, is tried again by flush, and reports both outcomes', async () => {
   let full = true;
   const storage = fakeStorage(() => full), w = await openWindow(storage), log = [];
-  w.setSaveHandlers({ failed: () => log.push('failed'), saved: () => log.push('saved') });
+  w.setSaveHandlers({ erased: () => { }, failed: () => log.push('failed'), saved: () => log.push('saved') });
   w.update(s => startSubject(s, 'deep', 5)); w.flush(); assert.deepEqual(log, ['failed', 'failed']);
   full = false; w.flush(); assert.deepEqual(log, ['failed', 'failed', 'saved']); assert.equal(storage.saved().running.sid, 'deep');
   storage.map.clear(); w.flush(); assert.equal(storage.saved(), null, 'nothing left to save');
