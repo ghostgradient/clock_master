@@ -27,10 +27,27 @@ const TIMER_MOVES = {
   repeat: (t, now) => ({ ...t, state: 'run', endAt: now + t.dur, remain: t.dur }),
   plus: t => t.state === 'done' ? t : { ...t, dur: t.dur + MIN, endAt: t.endAt + MIN, remain: t.remain + MIN }
 };
+const usable = (s, sid) => !!subjectOf(s, sid) && !subjectOf(s, sid).archived;
+/* Starting time on a subject always ends the focus cycle, or the cycle would hand the time to its own subject */
+function track(s, sid, now) {
+  if (!usable(s, sid)) return s;
+  return startSubject(s.pomo.on ? { ...s, pomo: { ...s.pomo, on: false } } : s, sid, now);
+}
+const othersTrack = (s, sid, ids) => s.timers.some(t => t.state === 'run' && t.sid === sid && !ids.has(t.id));
+/* True while this running timer is what keeps its subject going */
+export const isTracking = (s, t) => t.state === 'run' && !!t.sid && !s.pomo.on && s.running?.sid === t.sid && !othersTrack(s, t.sid, new Set([t.id]));
+/* Puts a cancelled timer back (`put`), and its tracking if nothing else has started since */
+export function uncancel(s, put, t, tracked, now) {
+  const next = put(s);
+  return tracked && !next.running && !next.pomo.on && t.endAt > now ? track(next, t.sid, now) : next;
+}
 export function timerAction(s, id, action, now) {
-  if (action === 'cancel') return { ...s, timers: s.timers.filter(t => t.id !== id) };
-  const move = TIMER_MOVES[action];
-  return move ? { ...s, timers: s.timers.map(t => t.id === id ? move(t, now) : t) } : s;
+  const timer = s.timers.find(t => t.id === id), move = TIMER_MOVES[action];
+  if (!timer || (!move && action !== 'cancel')) return s;
+  const base = ['pause', 'cancel'].includes(action) && isTracking(s, timer) ? stopRunning(s, now) : s;
+  if (!move) return { ...base, timers: base.timers.filter(t => t.id !== id) };
+  const next = { ...base, timers: base.timers.map(t => t.id === id ? move(t, now) : t) };
+  return timer.sid && ((action === 'resume' && timer.state === 'pause') || action === 'repeat') ? track(next, timer.sid, now) : next;
 }
 /* Finishes every due timer at its real end time, even if the app was suspended past it. */
 export function finishTimers(s, now) {

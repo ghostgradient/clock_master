@@ -1,8 +1,9 @@
 import { $ } from '../lib/dom.js';
 import { html } from '../lib/html.js';
 import { HOUR, MIN, SEC, clamp, durLabel, mmss } from '../lib/time.js';
+import { removeById } from '../core/plan.js';
 import { nameOf } from '../core/sessions.js';
-import { MAX_PICK, PRESETS, cycleRound, fracToMs, msToFrac, phaseMs, remaining, skipPhase, startCycle, startTimer, stopCycle, timerAction } from '../core/timers.js';
+import { MAX_PICK, PRESETS, cycleRound, fracToMs, isTracking, msToFrac, phaseMs, remaining, skipPhase, startCycle, startTimer, stopCycle, timerAction, uncancel } from '../core/timers.js';
 import { getState, update } from '../services/store.js';
 import { dragHaptics } from '../services/dragHaptics.js';
 import { soundName, wheelClick } from '../services/sound.js';
@@ -10,7 +11,7 @@ import { onAct, onInput } from '../ui/actions.js';
 import { btn, empty, head, iconBtn, seg, stepper, sub, subjectChips } from '../ui/components.js';
 import { renderView } from '../ui/shell.js';
 import { toast } from '../ui/toast.js';
-import { removeWithUndo } from '../ui/undo.js';
+import { offerUndo } from '../ui/undo.js';
 import { mountWheel, wheelMarkup } from '../ui/wheel.js';
 import { openSoundPicker } from '../sheets/sounds.js';
 import { mountStopwatch, renderStopwatch } from './stopwatch.js';
@@ -116,6 +117,13 @@ function begin(opts) {
   update(s => startTimer(s, { ...opts, sound: draft.sound }, Date.now()));
   toast(`${opts.label || durLabel(opts.dur)} started`);
 }
+function removeTimer(id) {
+  const s = getState(), t = s.timers.find(x => x.id === id);
+  if (!t) return;
+  const tracked = isTracking(s, t), { undo } = removeById(s, 'timers', id);
+  update(x => timerAction(x, id, 'cancel', Date.now()));
+  offerUndo('Timer removed', x => uncancel(x, undo, t, tracked, Date.now()));
+}
 onInput({ 'timer-label': value => { draft = { ...draft, label: value }; } });
 onAct({
   'pick-nudge': ({ min }) => { pick = clamp(pick + Number(min) * MIN, 0, MAX_PICK); renderView(); },
@@ -125,7 +133,7 @@ onAct({
   'timer-recent': ({ dur, label }) => begin({ dur: Number(dur), label, sid: '' }),
   'timer-sid': ({ sid }) => { draft = { ...draft, sid }; renderView(); },
   'timer-sound': () => openSoundPicker({ title: 'Timer sound', current: draft.sound || getState().settings.sounds.timer, onPick: id => { draft = { ...draft, sound: id }; renderView(); } }),
-  'timer-act': ({ id, move }) => { if (move === 'cancel') removeWithUndo('timers', id, 'Timer removed'); else update(s => timerAction(s, id, move, Date.now())); },
+  'timer-act': ({ id, move }) => { if (move === 'cancel') removeTimer(id); else update(s => timerAction(s, id, move, Date.now())); },
   'cycle-sid': ({ sid, field }) => update(s => ({ ...s, pomo: { ...s.pomo, [field]: sid } })),
   'cycle-start': () => { const next = update(s => startCycle(s, Date.now())); toast(next.pomo.on ? `Focus for ${next.pomo.work} min` : 'Choose a subject first'); },
   'cycle-stop': () => update(s => stopCycle(s, Date.now())),
