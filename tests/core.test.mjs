@@ -80,6 +80,14 @@ test('normalize moves older saves to the pixel theme once, then respects the cho
   assert.equal(theme({ theme: 'graphite', look: 3 }), 'graphite'); assert.equal(theme({ theme: 'nope', look: 3 }), 'pixel');
   assert.equal(normalize(normalize({ settings: { theme: 'oled' } })).settings.look, 3);
 });
+test('normalize gives duplicate ids a new, stable id and keeps every row', () => {
+  const rows = [sess('deep', 1, 5, 'a'), sess('deep', 6, 9, 'a'), sess('deep', 10, 12, 'a-2'), sess('deep', 13, 14, 'a')];
+  const s = normalize({ sessions: rows, todos: [1, 2].map(n => ({ id: 'x'.repeat(40), day: '2026-01-01', text: String(n) })) });
+  assert.deepEqual(s.sessions.map(x => [x.id, x.start]), [['a', 1], ['a-3', 6], ['a-2', 10], ['a-4', 13]]);
+  assert.equal(new Set(s.todos.map(t => t.id)).size, 2); assert.ok(s.todos.every(t => t.id.length <= 40));
+  assert.deepEqual(normalize(s), s); assert.equal(P.removeById(s, 'sessions', 'a').state.sessions.length, 3);
+  const many = normalize({ sessions: Array.from({ length: 20000 }, (_, i) => sess('deep', i + 1, i + 2, 'a')) }); assert.equal(new Set(many.sessions.map(x => x.id)).size, 20000);
+});
 test('normalize is idempotent', () => { const s = P.withDemo(normalize({}), NOW); assert.deepEqual(normalize(JSON.parse(JSON.stringify(s))), s); });
 test('backups leave out Telegram credentials and restoring keeps this device’s', () => {
   const s = base(); const mine = { ...s, settings: { ...s.settings, tg: { ...s.settings.tg, token: 'SECRET', chat: '99', bot: 'b', chatName: 'me' } } };

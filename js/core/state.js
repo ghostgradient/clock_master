@@ -52,6 +52,21 @@ export function defaults() {
 export const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const obj = v => isObj(v) ? v : {};
 const list = (v, read) => Array.isArray(v) ? v.map(read).filter(Boolean) : null;
+/* Rows are addressed by id, so a repeated id gets a suffix; the same input always gives the same ids */
+function unique(rows) {
+  const taken = new Set(rows?.map(x => x.id)), seen = new Set(), last = new Map();
+  if (!rows || taken.size === rows.length) return rows;
+  return rows.map(x => {
+    if (!seen.has(x.id)) { seen.add(x.id); return x; }
+    let n = last.get(x.id) || 2;
+    const name = () => `${x.id.slice(0, 32)}-${n}`;
+    while (taken.has(name())) n++;
+    last.set(x.id, n + 1);
+    taken.add(name());
+    return { ...x, id: name() };
+  });
+}
+const rowsOf = (v, read) => unique(list(v, read));
 const str = (v, max, fallback = '') => typeof v === 'string' ? v.slice(0, max) : fallback;
 const num = (v, lo, hi, fallback) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback;
 const bool = (v, fallback) => typeof v === 'boolean' ? v : fallback;
@@ -133,13 +148,13 @@ export function normalize(input) {
   const runningId = match(r.sid, ID, null);
   return {
     v: 1,
-    subjects: list(o.subjects, readSubject) || d.subjects,
-    sessions: list(o.sessions, readSession) || [],
+    subjects: rowsOf(o.subjects, readSubject) || d.subjects,
+    sessions: rowsOf(o.sessions, readSession) || [],
     running: runningId && Number.isFinite(r.start) ? { sid: runningId, start: num(r.start, 0, TIME_MAX, 0) } : null,
-    todos: list(o.todos, readTodo) || [], ddays: list(o.ddays, readDday) || [], timers: list(o.timers, readTimer) || [],
+    todos: rowsOf(o.todos, readTodo) || [], ddays: rowsOf(o.ddays, readDday) || [], timers: rowsOf(o.timers, readTimer) || [],
     recents: (list(o.recents, x => Number.isFinite(obj(x).dur) && x.dur >= 1000 ? { dur: Math.min(x.dur, DUR_MAX), label: str(x.label, 60) } : null) || []).slice(0, 8),
     timerLog: (list(o.timerLog, x => Number.isFinite(obj(x).t) && Number.isFinite(x.dur) ? { t: x.t, dur: x.dur, label: str(x.label, 60) } : null) || []).slice(-500),
     sw: readSw(o.sw), cities: (xs => xs && xs.length ? [...new Set(xs)] : d.cities)(list(o.cities, readZone)),
-    alarms: list(o.alarms, readAlarm) || [], pomo: readPomo(o.pomo, d.pomo), settings: readSettings(o.settings, d.settings)
+    alarms: rowsOf(o.alarms, readAlarm) || [], pomo: readPomo(o.pomo, d.pomo), settings: readSettings(o.settings, d.settings)
   };
 }
