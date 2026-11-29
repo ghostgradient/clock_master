@@ -1,0 +1,99 @@
+/* ── 1. OLED Noir (dark, no glass) ───────────────── */
+html[data-theme="oled"]{
+  --r-xl:22px; --r-lg:18px;
+  --bg:#000; --text:#e9f1ec; --dim:#9aa9a0; --mute:#5f6d66;
+  --panel:rgba(12,14,16,.94); --panel-2:rgba(24,27,30,.92);
+  --line:rgba(255,255,255,.09); --line-hot:rgba(255,255,255,.2);
+  --accent:#35f08a; --accent-ink:#00150a; --gold:#ffd166; --dyellow:#c9a227;
+  --timer:#ff9540; --danger:#ff5468; --info:#5b90d0;
+  --btn:rgba(255,255,255,.07); --btn-hot:rgba(255,255,255,.13);
+  --tab-on:rgba(53,240,138,.13); --tab-on-ink:#35f08a;
+  --spec:inset 0 1px 0 rgba(255,255,255,.05);
+  --shadow:0 0 0 transparent;
+  --blur:none; --sheen:transparent;
+  --track:rgba(255,255,255,.08);
+  --face:#0c0e10; --face-ink:#e9f1ec; --face-night:#000; --face-night-ink:#e9f1ec;
+  --scrim:rgba(0,0,0,.72); --sheet-bg:#0b0d0f;
+  color-scheme:dark;
+}
+/* ── 2. Midnight Glass (dark) ────────────────────── */
+html[data-theme="midnight"]{
+  --num-w:200;
+  --bg:#05060c; --text:#f5f7fc; --dim:#a9b0c4; --mute:#6d7488;
+  --panel:rgba(32,34,48,var(--ga,.42)); --panel-2:rgba(52,55,74,calc(var(--ga,.42) + .16));
+  --line:rgba(255,255,255,.15); --line-hot:rgba(255,255,255,.34);
+  --accent:#30d158; --accent-ink:#00150a; --gold:#ffd60a; --dyellow:#ff9f0a;
+  --timer:#ff9f0a; --danger:#ff453a; --info:#0a84ff;
+  --btn:rgba(255,255,255,.1); --btn-hot:rgba(255,255,255,.19);
+  --tab-on:rgba(255,255,255,.18); --tab-on-ink:#fff;
+  --spec:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -14px 26px rgba(255,255,255,.05),inset 0 -1px 0 rgba(0,0,0,.35);
+  --shadow:0 16px 40px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.3);
+  --blur:blur(var(--gb,22px)) saturate(185%) brightness(1.06);
+  --sheen:rgba(255,255,255,.16);
+  --track:rgba(255,255,255,.1);
+  --face:#fff; --face-ink:#0d0f14; --face-night:#15171e; --face-night-ink:#fff;
+  --scrim:rgba(0,0,0,.55); --sheet-bg:rgba(30,32,44,.86);
+  --bl1:#5b2cff; --bl2:#0070f3; --bl3:#ff2d87; --bl4:#00b894; --bl5:#ff9f0a; --blob-op:.5;
+  color-scheme:dark;
+}
+/* ── 3. Graphite Glass (dark, neutral) ───────────── */
+html[data-theme="graphite"]{
+  --num-w:200;
+  --bg:#0c0e11; --text:#eef1f6; --dim:#a4acb9; --mute:#6b7380;
+  --panel:rgba(44,48,55,var(--ga,.42)); --panel-2:rgba(66,71,80,calc(var(--ga,.42) + .16));
+  --line:rgba(255,255,255,.17); --line-hot:rgba(255,255,255,.35);
+  --accent:#5fdfae; --accent-ink:#002014; --gold:#f0c34e; --dyellow:#d9a520;
+  --timer:#ff9f5a; --danger:#ff6961; --info:#64d2ff;
+  --btn:rgba(255,255,255,.11); --btn-hot:rgba(255,255,255,.2);
+  --tab-on:rgba(255,255,255,.2); --tab-on-ink:#fff;
+  --spec:inset 0 1px 0 rgba(255,255,255,.25),inset 0 -16px 28px rgba(255,255,255,.05),inset 0 -1px 0 rgba(0,0,0,.4);
+  --shadow:0 18px 44px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.35);
+  --blur:blur(var(--gb,22px)) saturate(160%) brightness(1.08);
+  --sheen:rgba(255,255,255,.18);
+  --track:rgba(255,255,255,.11);
+  --face:#fff; --face-ink:#0d0f14; --face-night:#191c21; --face-night-ink:#fff;
+  --scrim:rgba(0,0,0,.55); --sheet-bg:rgba(42,46,53,.88);
+  --bl1:#3d6a94; --bl2:#2e7f79; --bl3:#5a6474; --bl4:#7a6a8f; --bl5:#48707f; --blob-op:.55;
+  color-scheme:dark;
+}
+/* ── 4. Daylight Glass (light, vivid) ────────────── */
+html[data-theme="daylight"]{
+  --num-w:200;
+  --bg:#e9edf5; --text:#0d0f14; --dim:#4c5261; --mute:#868c9b;
+  --panel:rgba(255,255,255,var(--ga,.42)); --panel-2:rgba(255,255,255,calc(var(--ga,.42) + .24));
+  --line:rgba(255,255,255,.75); --line-hot:rgba(255,255,255,.98);
+  --accent:#28b44e; --accent-ink:#fff; --gold:#ff9f0a; --dyellow:#e08600;
+  --timer:#ff9500; --danger:#ff3b30; --info:#007aff;
+  --btn:rgba(255,255,255,.58); --btn-hot:rgba(255,255,255,.88);
+  --tab-on:rgba(255,255,255,.95); --tab-on-ink:#0d0f14;
+  --spec:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -14px 24px rgba(255,255,255,.35),inset 0 -1px 0 rgba(20,24,40,.07);
+  --shadow:0 14px 36px rgba(30,34,50,.14),0 2px 6px rgba(30,34,50,.07);
+  --blur:blur(var(--gb,22px)) saturate(190%);
+  --sheen:rgba(255,255,255,.6);
+  --track:rgba(20,24,40,.09);
+  --face:#fff; --face-ink:#0d0f14; --face-night:#101218; --face-night-ink:#fff;
+  --scrim:rgba(20,24,40,.28); --sheet-bg:rgba(255,255,255,.84);
+  --bl1:#ff9ec7; --bl2:#7ab8ff; --bl3:#ffd36e; --bl4:#8ef0bf; --bl5:#bba0ff; --blob-op:.85;
+  color-scheme:light;
+}
+/* ── 5. Porcelain (light, warm) ──────────────────── */
+html[data-theme="porcelain"]{
+  --num-w:200;
+  --bg:#f3ede5; --text:#1a1713; --dim:#5b5348; --mute:#948b7d;
+  --panel:rgba(255,253,249,var(--ga,.42)); --panel-2:rgba(255,253,249,calc(var(--ga,.42) + .26));
+  --line:rgba(255,255,255,.8); --line-hot:rgba(255,255,255,1);
+  --accent:#1f9d5b; --accent-ink:#fff; --gold:#c8860a; --dyellow:#a97505;
+  --timer:#e07a1f; --danger:#c8412f; --info:#2f6fd0;
+  --btn:rgba(255,253,249,.62); --btn-hot:rgba(255,253,249,.92);
+  --tab-on:rgba(255,253,249,.96); --tab-on-ink:#1a1713;
+  --spec:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -14px 24px rgba(255,248,236,.5),inset 0 -1px 0 rgba(60,48,32,.07);
+  --shadow:0 14px 34px rgba(80,62,40,.12),0 2px 6px rgba(80,62,40,.07);
+  --blur:blur(var(--gb,22px)) saturate(165%);
+  --sheen:rgba(255,255,255,.62);
+  --track:rgba(70,56,38,.09);
+  --face:#fffdf9; --face-ink:#1a1713; --face-night:#2a241d; --face-night-ink:#fffdf9;
+  --scrim:rgba(60,48,32,.26); --sheet-bg:rgba(255,253,249,.86);
+  --bl1:#ffcfae; --bl2:#ffe8b0; --bl3:#cfe3c2; --bl4:#ffc7cf; --bl5:#cfe0ff; --blob-op:.8;
+  color-scheme:light;
+}
+

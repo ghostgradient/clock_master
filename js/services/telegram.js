@@ -1,0 +1,73 @@
+import { isChat, isToken } from '../core/state.js';
+import { todayKey } from '../core/sessions.js';
+import { rangeOf } from '../core/ranges.js';
+import { MIN, fmtKey } from '../lib/time.js';
+import { dailyReport, dueReport, weeklyReport } from './report.js';
+import { reportImage } from './reportImage.js';
+import { getState, update, saveNow } from './store.js';
+
+const TIMEOUT = 20000, RETRY = 5 * MIN;
+let busy = false, retryAt = 0;
+export const telegramReady = s => isToken(s.settings.tg.token) && isChat(s.settings.tg.chat);
+
+async function call(token, method, body) {
+  if (!isToken(token)) throw new Error('That bot token does not look right');
+  let response;
+  try { response = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', body, signal: AbortSignal.timeout(TIMEOUT), referrerPolicy: 'no-referrer', credentials: 'omit' }); }
+  catch { throw new Error(navigator.onLine ? 'Telegram did not answer' : 'No internet connection'); }
+  const data = await response.json().catch(() => null);
+  if (!data?.ok) throw new Error(data?.description || `HTTP ${response.status}`);
+  return data.result;
+}
+export const sendText = (tg, text) => call(tg.token, 'sendMessage', new URLSearchParams({ chat_id: tg.chat, text, parse_mode: 'HTML', disable_web_page_preview: 'true' }));
+export const checkToken = async token => (await call(token, 'getMe')).username;
+export async function findChat(token) {
+  const updates = await call(token, 'getUpdates', new URLSearchParams({ limit: '50', timeout: '0' }));
+  for (const u of updates.reverse()) {
+    const chat = (u.message || u.edited_message || u.channel_post || u.my_chat_member || u.callback_query?.message)?.chat;
+    if (chat) return { id: String(chat.id), name: String(chat.first_name || chat.title || chat.username || 'chat') };
+  }
+  return null;
+}
+function mark(field, key) {
+  update(s => ({ ...s, settings: { ...s.settings, [field]: { ...s.settings[field], [key]: Date.now() } } }));
+  saveNow();
+}
+async function sendPhoto(s, key) {
+  const blob = await reportImage(s, key);
+  if (!blob) return;
+  const form = new FormData();
+  form.append('chat_id', s.settings.tg.chat);
+  form.append('photo', blob, `report-${key}.png`);
+  form.append('caption', `Day dial · ${fmtKey(key)}`);
+  await call(s.settings.tg.token, 'sendPhoto', form);
+}
+/* The report counts as sent once the text lands, so a failing photo can never cause duplicates. */
+async function deliver(job) {
+  const s = getState();
+  if (job.kind === 'week') {
+    await sendText(s.settings.tg, weeklyReport(s, job.key));
+    mark('sentW', rangeOf('week', job.key).from);
+    return 'Week summary sent';
+  }
+  await sendText(s.settings.tg, dailyReport(s, job.key, { late: job.late }));
+  mark('sent', job.key);
+  if (!s.settings.tg.photo) return 'Report sent to Telegram';
+  try { await sendPhoto(s, job.key); return 'Report sent to Telegram'; }
+  catch (error) { return `Report sent, but the image failed: ${error.message}`; }
+}
+export async function sendReport(job) {
+  if (!telegramReady(getState())) return { ok: false, message: 'Add your bot token and chat ID in Settings' };
+  if (busy) return { ok: false, message: 'A report is already being sent' };
+  busy = true;
+  try { return { ok: true, message: await deliver(job) }; }
+  catch (error) { retryAt = Date.now() + RETRY; return { ok: false, message: `Telegram: ${error.message}` }; }
+  finally { busy = false; }
+}
+export async function autoReport() {
+  const s = getState(), now = Date.now();
+  if (busy || now < retryAt || !navigator.onLine || !telegramReady(s)) return null;
+  const job = dueReport(s, now);
+  return job ? sendReport(job) : null;
+}
+export const today = () => todayKey(getState());

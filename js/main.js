@@ -1,0 +1,161 @@
+import { $, getIn, setIn } from './lib/dom.js';
+import { DAY, clamp, durLabel } from './lib/time.js';
+import { nameOf, stopForgotten } from './core/sessions.js';
+import { advanceCycle, armAlarms, dueAlarms, finishTimers, snoozeAlarm, swAction, timerAction } from './core/timers.js';
+import { flush, getState, load, setSaveErrorHandler, subscribe, update, watchOtherTabs } from './services/store.js';
+import { initHaptics } from './services/haptics.js';
+import { playSound, unlockAudio } from './services/sound.js';
+import { initSystem, notify } from './services/system.js';
+import { autoReport } from './services/telegram.js';
+import { initActions, onAct, onChange } from './ui/actions.js';
+import { closeFocus, drawFocus, focusOpen, initFocus, openFocus } from './ui/focus.js';
+import { dismissRing, ring, ringing } from './ui/ring.js';
+import { closeSheet, initSheet, sheetOpen } from './ui/sheet.js';
+import { TABS, currentTab, initShell, refresh, renderChrome, renderView, showTab } from './ui/shell.js';
+import { initSwipe } from './ui/swipe.js';
+import { applyAppearance, cycleTheme } from './ui/theme.js';
+import { initTips } from './ui/tips.js';
+import { toast } from './ui/toast.js';
+import { clockView } from './views/clock.js';
+import { planView } from './views/plan.js';
+import { statsView } from './views/stats.js';
+import { timerView } from './views/timer.js';
+import { todayView } from './views/today.js';
+import './sheets/lists.js';
+import { exportBackup } from './sheets/settings.js';
+
+const VIEWS = { today: todayView, timer: timerView, clock: clockView, plan: planView, stats: statsView };
+const TICK = 250, REPORT_EVERY = 60e3, BACKUP_EVERY = 21 * DAY, BACKUP_MIN = 40;
+let lastSecond = 0, lastMinute = 0, lastReport = 0, queued = false;
+
+/* ── generic setters used by toggles, segments and steppers ── */
+function setPath(path, value) {
+  const [root, index, field] = path.split('.');
+  if (root === 'subjects') { update(s => ({ ...s, subjects: s.subjects.map((x, i) => i === Number(index) ? { ...x, [field]: value } : x) })); return; }
+  update(s => setIn(s, path, value));
+}
+onAct({
+  set: ({ path, value }) => setPath(path, JSON.parse(value)),
+  step: ({ path, dir, step, min, max }) => {
+    const size = Number(step), value = getIn(getState(), path), snapped = Number(dir) > 0 ? Math.floor(value / size) * size + size : Math.ceil(value / size) * size - size;
+    setPath(path, clamp(snapped, Number(min), Number(max)));
+  }
+});
+onChange({ 'toggle-path': (value, { path }) => setPath(path, value) });
+
+/* ── time-driven work ── */
+function ringTimer(t) {
+  ring({ icon: 'timer', title: t.label || 'Timer', big: durLabel(t.dur), body: `${t.label || durLabel(t.dur)} finished`, sound: t.sound || getState().settings.sounds.timer, actions: [{ label: 'Stop', cls: 'pri', run: () => update(s => timerAction(s, t.id, 'cancel', Date.now())) }, { label: 'Repeat', run: () => update(s => timerAction(s, t.id, 'repeat', Date.now())) }] });
+}
+function ringAlarm(a) {
+  ring({ icon: 'bell', title: a.label || 'Alarm', big: a.time, body: a.label || a.time, sound: a.sound || getState().settings.sounds.alarm, actions: [{ label: 'Stop', cls: 'pri' }, { label: 'Snooze 9 min', run: () => update(s => snoozeAlarm(s, a.id, Date.now())) }] });
+}
+function cycleEvent(event) {
+  const { pomo, settings } = getState();
+  if (event === 'expired') { toast('Focus cycle ended while the app was asleep', { ms: 5000 }); return; }
+  const title = event === 'work' ? 'Back to focus' : 'Break time', minutes = event === 'work' ? pomo.work : pomo.phase === 'long' ? pomo.long : pomo.short;
+  playSound(settings.sounds.pomo);
+  notify(title, `${minutes} min`);
+  toast(`${title}: ${minutes} min`);
+}
+function advance(now) {
+  const timers = finishTimers(getState(), now);
+  if (timers.done.length) { update(() => timers.state); timers.done.forEach(ringTimer); }
+  const cycle = advanceCycle(getState(), now);
+  if (cycle.event) { update(() => cycle.state); cycleEvent(cycle.event); }
+  const alarms = dueAlarms(getState(), now);
+  if (alarms.state !== getState()) { update(() => alarms.state); alarms.ring.forEach(ringAlarm); }
+  const before = getState(), kept = stopForgotten(before, now);
+  if (kept !== before) {
+    update(() => kept);
+    const name = nameOf(before, before.running.sid);
+    notify('Session stopped', `${name} ran for ${before.settings.maxSessionH} hours`);
+    toast(`${name} ran ${before.settings.maxSessionH}h, so it was stopped. Adjust it in Plan.`, { ms: 6000 });
+  }
+}
+async function maybeReport(now) {
+  if (now - lastReport < REPORT_EVERY) return;
+  lastReport = now;
+  const result = await autoReport();
+  if (result) toast(result.message, { ms: 4200 });
+}
+function tick() {
+  const now = Date.now();
+  try {
+    advance(now);
+    if (document.hidden) return;
+    const second = Math.floor(now / 1000), minute = Math.floor(now / 60e3), newMinute = minute !== lastMinute;
+    if (second !== lastSecond) {
+      renderChrome();
+      drawFocus();
+      if (newMinute || VIEWS[currentTab()].needsTick?.(getState())) renderView();
+    }
+    lastSecond = second;
+    lastMinute = minute;
+  } catch (error) { console.error(error); }
+  maybeReport(now).catch(error => console.error(error));
+}
+function scheduleRefresh() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; applyAppearance(); refresh(); });
+}
+/* ── keyboard ── */
+function onKey(e) {
+  if (e.key === 'Escape') {
+    if (ringing()) dismissRing();
+    else if (sheetOpen()) closeSheet();
+    else if (focusOpen()) closeFocus();
+    return;
+  }
+  if (e.target.matches('input,textarea') || e.metaKey || e.ctrlKey || e.altKey || sheetOpen() || ringing()) return;
+  const key = e.key.toLowerCase(), tab = TABS[Number(e.key) - 1];
+  if (key === 'f') { if (focusOpen()) closeFocus(); else openFocus(); return; }
+  if (focusOpen()) return;
+  if (tab) { showTab(tab[0]); return; }
+  if (key === 't') { toast(cycleTheme()); return; }
+  const { settings, sw } = getState(), move = { ' ': sw.state === 'run' ? 'stop' : 'start', l: 'lap', r: sw.state === 'pause' ? 'reset' : '' }[key];
+  if (move && currentTab() === 'timer' && settings.timerMode === 'stopwatch' && !(key === ' ' && e.target.closest('button'))) { e.preventDefault(); update(s => swAction(s, move, Date.now())); }
+}
+/* ── boot ── */
+function nudges() {
+  const { settings, sessions } = getState();
+  if (!settings.hintSwipe && 'ontouchstart' in window) {
+    setTimeout(() => toast('Tip: swipe left or right to change tabs', { ms: 4200 }), 2200);
+    update(s => setIn(s, 'settings.hintSwipe', 1));
+  }
+  if (sessions.filter(x => !x.demo).length > BACKUP_MIN && Date.now() - Math.max(settings.lastBackup, settings.installed) > BACKUP_EVERY)
+    setTimeout(() => toast('It has been a while since your last backup', { ms: 8000, label: 'Export', run: exportBackup }), 6000);
+}
+function boot() {
+  load();
+  update(s => armAlarms(s.settings.installed ? s : setIn(s, 'settings.installed', Date.now()), Date.now()));
+  setSaveErrorHandler(() => toast('Storage is full or blocked. Export a backup in Settings', { ms: 6000 }));
+  applyAppearance();
+  initShell(VIEWS);
+  initActions();
+  initSheet();
+  initFocus();
+  initTips();
+  initSwipe();
+  initHaptics();
+  subscribe(scheduleRefresh);
+  watchOtherTabs();
+  document.addEventListener('keydown', onKey);
+  document.addEventListener('pointerdown', unlockAudio, { once: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { lastSecond = 0; tick(); refresh(); } });
+  addEventListener('pagehide', flush);
+  addEventListener('online', () => { lastReport = 0; });
+  initSystem(run => toast('An update is ready', { ms: 0, label: 'Reload', run: () => { flush(); run(); } }));
+  showTab(getState().settings.tab, { animate: false });
+  renderChrome();
+  $('#splash').remove();
+  setInterval(tick, TICK);
+  tick();
+  nudges();
+}
+try { boot(); }
+catch (error) {
+  console.error(error);
+  $('#splash').textContent = `Clock of Master could not start: ${error.message}`;
+}

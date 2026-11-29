@@ -1,0 +1,13 @@
+{
+  "name": "clock-of-master",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "build:sw": "node tools/build-sw.mjs",
+    "test": "node --test --experimental-test-coverage --test-coverage-include='js/core/**' --test-coverage-include='js/lib/**' --test-coverage-include='js/services/report.js' --test-coverage-lines=80 'tests/*.test.mjs'",
+    "test:e2e": "node --test 'e2e/*.test.mjs'"
+  },
+  "devDependencies": { "playwright": "^1.55.0" }
+}

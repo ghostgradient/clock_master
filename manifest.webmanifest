@@ -1,0 +1,9 @@
+{
+  "id": "./", "name": "Clock of Master", "short_name": "Clock", "description": "A private study clock: timers, focus cycles, planner and statistics that stay on your device.",
+  "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any", "background_color": "#05060c", "theme_color": "#05060c", "lang": "en", "categories": ["productivity", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
