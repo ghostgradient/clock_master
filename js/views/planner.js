@@ -1,13 +1,14 @@
 import { html } from '../lib/html.js';
 import { HOUR, MIN, clockHM, fmtKey, hm, pad, shiftKey, startOf } from '../lib/time.js';
 import { activeSubjects, colorOf, dayAgg, kindOf, nameOf, todayKey } from '../core/sessions.js';
-import { addManualSession, removeById } from '../core/plan.js';
+import { addManualSession } from '../core/plan.js';
 import { getState, update } from '../services/store.js';
 import { onAct, onChange } from '../ui/actions.js';
 import { btn, dateNav, empty, head, sub, subjectChips } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { renderView } from '../ui/shell.js';
 import { toast } from '../ui/toast.js';
+import { removeWithUndo } from '../ui/undo.js';
 
 const CELL = 10 * MIN;
 let picked = null, draft = { sid: null, from: '', to: '' };
@@ -51,9 +52,5 @@ onAct({
     update(() => r.state);
     toast(r.error || r.message);
   },
-  'sess-del': ({ id }) => {
-    const { state, undo } = removeById(getState(), 'sessions', id);
-    update(() => state);
-    toast('Session deleted', { ms: 5000, label: 'Undo', run: () => update(undo) });
-  }
+  'sess-del': ({ id }) => removeWithUndo('sessions', id, 'Session deleted')
 });

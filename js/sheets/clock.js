@@ -9,6 +9,7 @@ import { btn } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { closeSheet, drawSheet, openSheet } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
+import { removeWithUndo } from '../ui/undo.js';
 import { inText } from '../views/clock.js';
 import { openSoundPicker } from './sounds.js';
 
@@ -44,12 +45,12 @@ onAct({
   'city-pick': ({ tz }) => { update(s => s.cities.includes(tz) ? s : { ...s, cities: [...s.cities, tz] }); closeSheet(); },
   'alarm-day': ({ day }) => { const d = Number(day); draft = { ...draft, days: draft.days.includes(d) ? draft.days.filter(x => x !== d) : [...draft.days, d] }; drawSheet(); },
   'alarm-sound': () => openSoundPicker({ title: 'Alarm sound', current: draft.sound, onPick: id => { draft = { ...draft, sound: id }; }, back: showAlarm }),
-  'alarm-remove': () => { const { id } = draft; closeSheet(); update(s => ({ ...s, alarms: s.alarms.filter(a => a.id !== id) })); toast('Alarm deleted'); },
+  'alarm-remove': () => { const { id } = draft; closeSheet(); removeWithUndo('alarms', id, 'Alarm deleted'); },
   'alarm-save': () => {
     if (!draft.time) { toast('Pick a time'); return; }
-    const now = Date.now(), alarm = { ...draft, id: draft.id || uid(), label: draft.label.trim(), on: true, snooze: 0, since: now };
+    const now = Date.now(), alarm = { ...draft, id: draft.id || uid(), label: draft.label.trim(), on: draft.id ? draft.on : true, snooze: 0, since: now };
     update(s => ({ ...s, alarms: [...s.alarms.filter(a => a.id !== alarm.id), alarm] }));
     closeSheet();
-    toast(`Rings in ${inText(nextAlarmIn(alarm, now))}`);
+    toast(alarm.on ? `Rings in ${inText(nextAlarmIn(alarm, now))}` : 'Alarm saved. It is switched off');
   }
 });

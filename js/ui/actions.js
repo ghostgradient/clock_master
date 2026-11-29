@@ -8,12 +8,21 @@ export const onAct = map => Object.entries(map).forEach(([k, fn]) => clicks.set(
 export const onChange = map => Object.entries(map).forEach(([k, fn]) => changes.set(k, fn));
 export const onInput = map => Object.entries(map).forEach(([k, fn]) => inputs.set(k, fn));
 
+/* A second quick tap usually lands on the row that moved up into the deleted one's place */
+const DESTRUCTIVE = /-(del|remove)$|^confirm-yes$/, REPEAT_MS = 400;
+const lastTap = new Map();
+function isRepeat({ act, move }) {
+  if (!DESTRUCTIVE.test(act) && move !== 'cancel') return false;
+  const now = performance.now(), key = `${act}:${move || ''}`, repeat = now - (lastTap.get(key) ?? -Infinity) < REPEAT_MS;
+  if (!repeat) lastTap.set(key, now);
+  return repeat;
+}
 function feedback(el) { buzz(el.dataset.buzz || 'light'); tapSound(el.dataset.buzz === 'medium' ? .75 : 1); }
 function handleClick(e) {
   const el = e.target.closest?.('[data-act]');
   if (!el || el.disabled) return;
   const fn = clicks.get(el.dataset.act);
-  if (!fn) return;
+  if (!fn || isRepeat(el.dataset)) return;
   unlockAudio();
   feedback(el);
   const data = { ...el.dataset }, point = { x: e.clientX, y: e.clientY };

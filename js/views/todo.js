@@ -1,13 +1,13 @@
 import { html } from '../lib/html.js';
 import { fmtKey, shiftKey } from '../lib/time.js';
 import { colorOf, nameOf, todayKey } from '../core/sessions.js';
-import { addTodo, carryTodos, removeById } from '../core/plan.js';
+import { addTodo, carryTodos } from '../core/plan.js';
 import { getState, update } from '../services/store.js';
 import { onAct, onInput } from '../ui/actions.js';
 import { btn, dateNav, empty, subjectChips } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { renderView } from '../ui/shell.js';
-import { toast } from '../ui/toast.js';
+import { removeWithUndo } from '../ui/undo.js';
 
 const RING = 150.8;
 let picked = null, draft = { text: '', sid: '' };
@@ -38,9 +38,5 @@ onAct({
     update(s => addTodo(s, { text, sid: draft.sid, day: dayKey(s) }));
   },
   'todo-carry': () => update(s => carryTodos(s, shiftKey(dayKey(s), -1), dayKey(s))),
-  'todo-del': ({ id }) => {
-    const { state, undo } = removeById(getState(), 'todos', id);
-    update(() => state);
-    toast('Task deleted', { ms: 5000, label: 'Undo', run: () => update(undo) });
-  }
+  'todo-del': ({ id }) => removeWithUndo('todos', id, 'Task deleted')
 });

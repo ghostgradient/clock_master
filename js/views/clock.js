@@ -1,13 +1,13 @@
 import { html } from '../lib/html.js';
 import { MIN, cityName, pad, tzOffsetLabel, tzParts } from '../lib/time.js';
 import { nextAlarmIn, setAlarmOn } from '../core/timers.js';
-import { removeById } from '../core/plan.js';
 import { getState, update } from '../services/store.js';
 import { onAct, onChange } from '../ui/actions.js';
 import { analogFace } from '../ui/charts.js';
 import { btn, empty, head } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
+import { offerUndo } from '../ui/undo.js';
 import { openAlarm, openCities } from '../sheets/clock.js';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -38,13 +38,8 @@ onAct({
   'city-del': ({ tz }) => {
     const index = getState().cities.indexOf(tz);
     update(s => ({ ...s, cities: s.cities.filter(c => c !== tz) }));
-    toast(`${cityName(tz)} removed`, { ms: 5000, label: 'Undo', run: () => update(s => s.cities.includes(tz) ? s : { ...s, cities: [...s.cities.slice(0, index), tz, ...s.cities.slice(index)] }) });
+    offerUndo(`${cityName(tz)} removed`, s => s.cities.includes(tz) ? s : { ...s, cities: [...s.cities.slice(0, index), tz, ...s.cities.slice(index)] });
   },
   'alarm-add': () => openAlarm(null),
-  'alarm-edit': ({ id }) => openAlarm(getState().alarms.find(a => a.id === id)),
-  'alarm-del': ({ id }) => {
-    const { state, undo } = removeById(getState(), 'alarms', id);
-    update(() => state);
-    toast('Alarm deleted', { ms: 5000, label: 'Undo', run: () => update(undo) });
-  }
+  'alarm-edit': ({ id }) => openAlarm(getState().alarms.find(a => a.id === id))
 });

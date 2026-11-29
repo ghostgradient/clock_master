@@ -367,6 +367,28 @@ test('two windows send the daily report once', async () => {
   assert.deepEqual((await Promise.all(pages.map(p => p.evaluate(() => window.__tg)))).flat(), ['sendMessage']);
   await context.close();
 });
+test('a double tap deletes one thing, and every deletion can be undone, one after another', async () => {
+  const now = Date.now(), day = new Date(now), key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  const { page, context, errors, stored } = await open(PHONE, { state: { sessions: [], todos: ['1', '2', '3'].map(id => ({ id, day: key, text: `task ${id}`, sid: '', done: false })), ddays: [{ id: 'd', name: 'Exam', date: '2099-01-01' }, { id: 'e', name: 'Trip', date: '2099-02-01' }], alarms: [{ id: 'a', time: '07:00', label: 'Up', days: [], on: false, since: now }], timers: [{ id: 't', dur: 9e5, state: 'run', endAt: now + 9e5, remain: 9e5 }], cities: ['UTC', 'Asia/Tokyo'], settings: { dayStart: 0, hintSwipe: 1 } } });
+  const ids = async f => (await stored())[f].map(x => x.id ?? x), undo = () => page.click('#toast.on [data-act=toast-run]');
+  const twice = async sel => { const b = await page.locator(sel).first().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.click(x, y); await page.waitForTimeout(90); await page.mouse.click(x, y); await page.waitForTimeout(450); };
+  await tab(page, 'plan');
+  await twice('.view.active [data-act=todo-del]'); assert.deepEqual(await ids('todos'), ['2', '3']);
+  await twice('.view.active [data-act=todo-del]'); assert.deepEqual(await ids('todos'), ['3']);
+  await undo(); assert.deepEqual(await ids('todos'), ['2', '3']);
+  await undo(); assert.deepEqual(await ids('todos'), ['1', '2', '3']);
+  await tab(page, 'timer');
+  await page.click('.tcard [data-move=cancel]'); assert.deepEqual(await ids('timers'), []); await undo(); assert.equal((await stored()).timers[0].endAt, now + 9e5);
+  await tab(page, 'clock');
+  await page.click('[data-act=city-del]'); assert.deepEqual(await ids('cities'), ['UTC']); await undo(); assert.deepEqual(await ids('cities'), ['UTC', 'Asia/Tokyo']);
+  await page.click('[data-act=alarm-edit]'); await page.waitForTimeout(400); await page.fill('#alarmLabel', 'Later'); await page.click('[data-act=alarm-save]');
+  assert.deepEqual((({ label, on }) => [label, on])((await stored()).alarms[0]), ['Later', false], 'editing keeps an alarm switched off');
+  await page.waitForTimeout(400); await page.click('[data-act=alarm-edit]'); await page.waitForTimeout(400); await page.click('[data-act=alarm-remove]'); assert.deepEqual(await ids('alarms'), []); await undo(); assert.deepEqual(await ids('alarms'), ['a']);
+  await page.waitForTimeout(400); await page.click('#ddChip'); await page.waitForTimeout(500);
+  await twice('[data-act=dday-del]'); assert.deepEqual(await ids('ddays'), ['e']); await undo(); assert.deepEqual(await ids('ddays'), ['d', 'e']);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
 test('timers: pickers, start, pause, ring queue, repeat and stop', async () => {
   const { page, context, errors, stored } = await open(PHONE);
   await tab(page, 'timer');

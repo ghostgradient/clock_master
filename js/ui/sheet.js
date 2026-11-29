@@ -52,7 +52,7 @@ let confirmRun = null, confirmBack = null;
 onAct({
   'sheet-close': closeSheet,
   'confirm-no': () => { closeSheet(); confirmBack?.(); },
-  'confirm-yes': () => { const run = confirmRun; closeSheet(); run?.(); }
+  'confirm-yes': () => { const run = confirmRun; confirmRun = null; closeSheet(); run?.(); }
 });
 
 /* Drag the grabber down to dismiss */

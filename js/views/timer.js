@@ -10,6 +10,7 @@ import { onAct, onInput } from '../ui/actions.js';
 import { btn, empty, head, iconBtn, seg, stepper, sub, subjectChips } from '../ui/components.js';
 import { renderView } from '../ui/shell.js';
 import { toast } from '../ui/toast.js';
+import { removeWithUndo } from '../ui/undo.js';
 import { mountWheel, wheelMarkup } from '../ui/wheel.js';
 import { openSoundPicker } from '../sheets/sounds.js';
 import { mountStopwatch, renderStopwatch } from './stopwatch.js';
@@ -124,7 +125,7 @@ onAct({
   'timer-recent': ({ dur, label }) => begin({ dur: Number(dur), label, sid: '' }),
   'timer-sid': ({ sid }) => { draft = { ...draft, sid }; renderView(); },
   'timer-sound': () => openSoundPicker({ title: 'Timer sound', current: draft.sound || getState().settings.sounds.timer, onPick: id => { draft = { ...draft, sound: id }; renderView(); } }),
-  'timer-act': ({ id, move }) => update(s => timerAction(s, id, move, Date.now())),
+  'timer-act': ({ id, move }) => { if (move === 'cancel') removeWithUndo('timers', id, 'Timer removed'); else update(s => timerAction(s, id, move, Date.now())); },
   'cycle-sid': ({ sid, field }) => update(s => ({ ...s, pomo: { ...s.pomo, [field]: sid } })),
   'cycle-start': () => { const next = update(s => startCycle(s, Date.now())); toast(next.pomo.on ? `Focus for ${next.pomo.work} min` : 'Choose a subject first'); },
   'cycle-stop': () => update(s => stopCycle(s, Date.now())),

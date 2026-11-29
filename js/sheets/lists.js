@@ -10,6 +10,7 @@ import { btn, iconBtn, seg, stepper } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { confirmSheet, openSheet } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
+import { removeWithUndo } from '../ui/undo.js';
 
 const KINDS = [['study', 'Study'], ['break', 'Break'], ['other', 'Not counted']];
 const patch = (id, change) => update(s => ({ ...s, subjects: s.subjects.map(x => x.id === id ? { ...x, ...change } : x) }));
@@ -68,5 +69,5 @@ onAct({
     update(s => ({ ...s, ddays: [...s.ddays, { id: uid(), name: name.value.trim(), date: date.value }] }));
     name.value = '';
   },
-  'dday-del': ({ id }) => update(s => ({ ...s, ddays: s.ddays.filter(d => d.id !== id) }))
+  'dday-del': ({ id }) => removeWithUndo('ddays', id, 'Countdown deleted')
 });
