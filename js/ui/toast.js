@@ -24,6 +24,7 @@ export function toast(message, { ms = 2600, label, run, key = message, stay = fa
   if (!ms) sticky = [...sticky.filter(x => x.key !== key), item];
   show(item);
 }
+export const hasSticky = key => sticky.some(x => x.key === key);
 export function clearSticky(key) {
   sticky = sticky.filter(x => x.key !== key);
   if (shown && !shown.ms && shown.key === key) hide();

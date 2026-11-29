@@ -2,7 +2,7 @@ import { $, getIn, setIn } from './lib/dom.js';
 import { DAY, clamp, durLabel } from './lib/time.js';
 import { nameOf, stopForgotten } from './core/sessions.js';
 import { advanceCycle, armAlarms, dueAlarms, finishTimers, snoozeAlarm, swAction, timerAction } from './core/timers.js';
-import { flush, getState, load, setSaveErrorHandler, subscribe, update, watchOtherTabs } from './services/store.js';
+import { flush, getState, keepSaving, load, setSaveHandlers, subscribe, update, watchOtherTabs } from './services/store.js';
 import { initHaptics } from './services/haptics.js';
 import { playSound, unlockAudio } from './services/sound.js';
 import { initSystem, notify } from './services/system.js';
@@ -16,7 +16,7 @@ import { TABS, currentTab, initShell, refresh, renderChrome, renderView, showTab
 import { initSwipe } from './ui/swipe.js';
 import { applyAppearance, cycleTheme } from './ui/theme.js';
 import { initTips } from './ui/tips.js';
-import { toast } from './ui/toast.js';
+import { clearSticky, hasSticky, toast } from './ui/toast.js';
 import { clockView } from './views/clock.js';
 import { planView } from './views/plan.js';
 import { statsView } from './views/stats.js';
@@ -128,15 +128,19 @@ function nudges() {
   if (sessions.filter(x => !x.demo).length > BACKUP_MIN && Date.now() - Math.max(settings.lastBackup, settings.installed) > BACKUP_EVERY)
     setTimeout(() => toast('It has been a while since your last backup', { ms: 8000, label: 'Export', run: exportBackup }), 6000);
 }
+function unsaved() {
+  if (!hasSticky('save')) toast('Changes are not saved: storage is full or blocked. Export a backup.', { ms: 0, key: 'save', label: 'Export', run: () => exportBackup().catch(error => console.error(error)), stay: true });
+}
 function warn(problem) {
+  if (problem === 'blocked') unsaved();
   if (problem === 'unreadable') toast('Some saved data could not be read. A copy was kept.', { ms: 0, label: 'Export copy', run: exportUnreadable });
   if (problem === 'uncopied') toast('Saved data could not be read and there is no room for a copy. Nothing is saved until you export it.', { ms: 0, label: 'Export copy', run: exportUnreadable });
-  if (problem === 'blocked') toast('Storage is blocked, so changes will not be saved.', { ms: 0, key: 'save', label: 'Export', run: exportBackup, stay: true });
 }
 function boot() {
   const problem = load();
   update(s => armAlarms(s.settings.installed ? s : setIn(s, 'settings.installed', Date.now()), Date.now()));
-  setSaveErrorHandler(() => toast('Storage is full or blocked. Export a backup in Settings', { ms: 6000 }));
+  setSaveHandlers({ failed: unsaved, saved: () => clearSticky('save') });
+  keepSaving();
   applyAppearance();
   initShell(VIEWS);
   initActions();

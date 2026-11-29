@@ -242,11 +242,26 @@ test('an unreadable save is never overwritten while there is no room for a copy'
   assert.deepEqual(await copies(page), ['{broken']);
   await context.close();
 });
+test('a failed save stays on screen with Export and is retried until it succeeds', async () => {
+  const { page, context, stored } = await open(PHONE, { state: { sessions: [], settings: { hintSwipe: 1 } } });
+  await page.evaluate(() => { const real = Storage.prototype.setItem; window.__full = true; Storage.prototype.setItem = function (k, v) { if (window.__full) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); }; });
+  await page.click('[data-act=toggle-subject]'); await page.waitForTimeout(300);
+  assert.match(await page.textContent('#toast.on'), /not saved.*Export/);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('[data-act=toast-run]')]);
+  assert.ok(download);
+  await page.waitForTimeout(8500);
+  assert.match(await page.textContent('#toast.on'), /not saved/, 'still there');
+  assert.equal((await stored()).running, undefined);
+  await page.evaluate(() => { window.__full = false; });
+  await page.waitForFunction(() => !document.querySelector('#toast.on'), null, { timeout: 11000 });
+  assert.equal((await stored()).running.sid, 'deep');
+  await context.close();
+});
 test('blocked storage runs in memory with a warning instead of failing to start', async () => {
   const { page, context } = await open(PHONE);
   await page.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } }); });
   await page.reload(); await page.waitForSelector('.view.active .wrap');
-  assert.match(await page.textContent('#toast.on'), /blocked.*not be saved.*Export/);
+  assert.match(await page.textContent('#toast.on'), /not saved.*Export/);
   await page.click('[data-act=toggle-subject]');
   await page.waitForSelector('.subj.on');
   await page.waitForTimeout(7500);
