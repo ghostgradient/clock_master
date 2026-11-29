@@ -1,6 +1,7 @@
 import { html } from '../lib/html.js';
 import { MIN, hm, pad } from '../lib/time.js';
-import { THEMES, fromBackup, isChat, isToken, toBackup } from '../core/state.js';
+import { fromBackup, toBackup } from '../core/backup.js';
+import { THEMES, isChat, isToken } from '../core/state.js';
 import { todayKey } from '../core/sessions.js';
 import { eraseCustomSounds } from '../services/customSounds.js';
 import { isIOS, isIPad, isIPhone } from '../services/haptics.js';
@@ -78,13 +79,13 @@ onChange({
   'import-file': async file => {
     if (!file) return;
     try {
-      const next = fromBackup(await file.text(), getState());
+      const next = fromBackup(await file.text(), getState(), Date.now()).state;
       confirmSheet({ title: 'Restore this backup?', body: `It replaces what is on this device with ${next.sessions.length} sessions from the file. Your Telegram setup stays.`, ok: 'Restore', back: openSettings, run: () => { update(() => next); toast('Backup restored'); } });
     } catch (error) { toast(error instanceof SyntaxError ? 'That file is not a backup' : error.message, { ms: 4000 }); }
   }
 });
 export async function exportBackup() {
-  const s = getState(), done = await exportFile(`clock-of-master-${todayKey(s)}.json`, JSON.stringify(toBackup(s), null, 1));
+  const s = getState(), done = await exportFile(`clock-of-master-${todayKey(s)}.json`, JSON.stringify(toBackup(s, Date.now()), null, 1));
   if (!done) return;
   update(x => ({ ...x, settings: { ...x.settings, lastBackup: Date.now() } }));
   toast('Backup exported without your Telegram details');

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { html, esc } from '../js/lib/html.js';
 import * as T from '../js/lib/time.js';
 import { arcPath, wedgePath, luminance } from '../js/lib/geometry.js';
-import { defaults, normalize, toBackup, fromBackup, uid, isToken, isChat } from '../js/core/state.js';
+import { defaults, normalize, uid, isToken, isChat } from '../js/core/state.js';
+import { toBackup, fromBackup } from '../js/core/backup.js';
 import * as C from '../js/core/sessions.js';
 import * as R from '../js/core/ranges.js';
 import * as K from '../js/core/timers.js';
@@ -82,13 +83,13 @@ test('normalize moves older saves to the pixel theme once, then respects the cho
 test('normalize is idempotent', () => { const s = P.withDemo(normalize({}), NOW); assert.deepEqual(normalize(JSON.parse(JSON.stringify(s))), s); });
 test('backups leave out Telegram credentials and restoring keeps this device’s', () => {
   const s = base(); const mine = { ...s, settings: { ...s.settings, tg: { ...s.settings.tg, token: 'SECRET', chat: '99', bot: 'b', chatName: 'me' } } };
-  const text = JSON.stringify(toBackup(mine));
-  assert.ok(!/SECRET|"99"/.test(text)); assert.equal(fromBackup(text, mine).settings.tg.token, 'SECRET');
-  assert.throws(() => fromBackup('{}', mine)); assert.throws(() => fromBackup('nope', mine));
+  const text = JSON.stringify(toBackup(mine, NOW));
+  assert.ok(!/SECRET|"99"/.test(text)); assert.equal(fromBackup(text, mine, NOW).state.settings.tg.token, 'SECRET');
+  assert.throws(() => fromBackup('{}', mine, NOW)); assert.throws(() => fromBackup('nope', mine, NOW));
 });
 test('restoring an older backup keeps this device’s sent marks, so nothing is sent twice', () => {
   const s = base(), now = { ...s, settings: { ...s.settings, sent: { '2026-09-16': 5 }, sentW: { '2026-09-14': 6 } } };
-  const r = fromBackup(JSON.stringify(toBackup(s)), now);
+  const r = fromBackup(JSON.stringify(toBackup(s, NOW)), now, NOW).state;
   assert.deepEqual([r.settings.sent, r.settings.sentW], [{ '2026-09-16': 5 }, { '2026-09-14': 6 }]);
 });
 test('credential format checks', () => { assert.ok(isToken('123456789:' + 'A'.repeat(35))); assert.ok(!isToken('123/../x')); assert.ok(isChat('-100123')); assert.ok(!isChat('a b')); });

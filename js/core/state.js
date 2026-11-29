@@ -49,7 +49,7 @@ export function defaults() {
 }
 
 /* ── field readers: value if valid, fallback otherwise ── */
-const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+export const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const obj = v => isObj(v) ? v : {};
 const list = (v, read) => Array.isArray(v) ? v.map(read).filter(Boolean) : null;
 const str = (v, max, fallback = '') => typeof v === 'string' ? v.slice(0, max) : fallback;
@@ -142,16 +142,4 @@ export function normalize(input) {
     sw: readSw(o.sw), cities: (xs => xs && xs.length ? [...new Set(xs)] : d.cities)(list(o.cities, readZone)),
     alarms: list(o.alarms, readAlarm) || [], pomo: readPomo(o.pomo, d.pomo), settings: readSettings(o.settings, d.settings)
   };
-}
-
-/* Backups never contain Telegram credentials; restoring keeps the ones on this device. */
-export function toBackup(state) {
-  const { tg } = state.settings;
-  return { ...state, settings: { ...state.settings, tg: { ...tg, token: '', chat: '', chatName: '', bot: '' } } };
-}
-export function fromBackup(text, current) {
-  const data = JSON.parse(text);
-  if (!isObj(data) || !Array.isArray(data.sessions)) throw new Error('Not a Clock of Master backup');
-  const next = normalize(data), { token, chat, chatName, bot, since } = current.settings.tg;
-  return { ...next, settings: { ...next.settings, sent: { ...next.settings.sent, ...current.settings.sent }, sentW: { ...next.settings.sentW, ...current.settings.sentW }, customSounds: current.settings.customSounds, tg: { ...next.settings.tg, token, chat, chatName, bot, since } } };
 }
