@@ -32,10 +32,10 @@ export function initSystem(onUpdate) {
   navigator.storage?.persist?.().catch(() => { /* best effort */ });
   if (!('serviceWorker' in navigator)) return;
   const hadController = !!navigator.serviceWorker.controller;
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) { reloading = true; location.reload(); } });
+  let reloading = false, asked = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if ((hadController || asked) && !reloading) { reloading = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
-    const offer = worker => onUpdate(() => worker.postMessage('activate'));
+    const offer = worker => onUpdate(() => { asked = true; worker.postMessage('activate'); });
     if (reg.waiting && hadController) offer(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const worker = reg.installing;

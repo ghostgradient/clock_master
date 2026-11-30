@@ -5,7 +5,7 @@ import { uid } from './state.js';
 
 export const addTodo = (s, { text, sid = '', day }) => ({ ...s, todos: [...s.todos, { id: uid(), day, text, sid, done: false, doneAt: 0 }] });
 export const toggleTodo = (s, id, now) => ({ ...s, todos: s.todos.map(t => t.id === id ? { ...t, done: !t.done, doneAt: t.done ? 0 : now } : t) });
-export const carryTodos = (s, from, to) => ({ ...s, todos: s.todos.map(t => t.day === from && !t.done ? { ...t, day: to } : t) });
+export const carryTodos = (s, to) => ({ ...s, todos: s.todos.map(t => t.day < to && !t.done ? { ...t, day: to } : t) });
 /* Removal that can be undone into the same position */
 export function removeById(s, field, id) {
   const index = s[field].findIndex(x => x.id === id);

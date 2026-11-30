@@ -1,4 +1,4 @@
-import { HOUR, MIN, clamp, fmtKey, keyDate, pad, shiftKey, startOf } from '../lib/time.js';
+import { HOUR, MIN, clamp, fmtKey, keyDate, pad, plural, shiftKey, startOf } from '../lib/time.js';
 import { STREAK_MIN, todayKey } from './sessions.js';
 
 const SHORT = { month: 'short', day: 'numeric' };
@@ -44,6 +44,6 @@ export function habitScores(s, sm, hm) {
   const volume = clamp(sm.study / (goal * sm.elapsed), 0, 1);
   return {
     values: [volume, clamp(sm.active / sm.elapsed, 0, 1), clamp(sm.longest / (90 * MIN), 0, 1), sm.avgStart === null ? 0 : clamp((14 - sm.avgStart) / 6, 0, 1), sm.study ? clamp(1 - Math.abs(ratio - .2) * 2.5, 0, 1) : 0, clamp(sm.hits / sm.elapsed, 0, 1)],
-    raw: [`${Math.round(volume * 100)}%`, `${sm.active}/${sm.elapsed} days`, hm(sm.longest), hourLabel(sm.avgStart), sm.study ? `${Math.round(ratio * 100)}% of study` : '—', `${sm.hits} days`]
+    raw: [`${Math.round(volume * 100)}%`, `${sm.active}/${sm.elapsed} days`, hm(sm.longest), hourLabel(sm.avgStart), sm.study ? `${Math.round(ratio * 100)}% of study` : '—', plural(sm.hits, 'day')]
   };
 }

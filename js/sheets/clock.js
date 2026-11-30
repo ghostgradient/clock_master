@@ -34,7 +34,7 @@ export function openAlarm(existing) {
 function showAlarm() {
   openSheet({
     title: draft.id ? 'Edit alarm' : 'New alarm',
-    view: () => html`<input class="inp time-big num" type="time" id="alarmTime" data-change="alarm-time" value="${draft.time}" aria-label="Time"><input class="inp" id="alarmLabel" data-input="alarm-label" maxlength="60" placeholder="Label" autocomplete="off" value="${draft.label}" aria-label="Label">
+    view: () => html`<input class="inp time-big num" type="time" id="alarmTime" data-change="alarm-time" value="${draft.time}" aria-label="Time"><input class="inp" id="alarmLabel" data-input="alarm-label" maxlength="60" placeholder="Label" autocomplete="off" autocorrect="off" spellcheck="false" value="${draft.label}" aria-label="Label">
       <h3 class="list-h">Repeat</h3><div class="days">${WEEK.map(([d, t, name]) => html`<button type="button" class="${draft.days.includes(d) ? 'on' : ''}" data-act="alarm-day" data-day="${d}" aria-pressed="${draft.days.includes(d) ? 'true' : 'false'}" aria-label="${name}">${t}</button>`)}</div><p class="note">${draft.days.length ? '' : 'No days selected: rings once.'}</p>
       <h3 class="list-h">Sound</h3>${btn('alarm-sound', soundName(draft.sound), { ic: 'music', cls: 'sm' })}<div class="row end">${draft.id ? btn('alarm-remove', 'Delete', { cls: 'bad', buzz: 'warning' }) : ''}${btn('alarm-save', 'Save', { cls: 'pri', buzz: 'success' })}</div>`
   });

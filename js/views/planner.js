@@ -1,5 +1,5 @@
 import { html } from '../lib/html.js';
-import { HOUR, MIN, clockHM, fmtKey, hm, pad, shiftKey, startOf } from '../lib/time.js';
+import { HOUR, MIN, clockHM, endOf, fmtKey, hm, pad, shiftKey, startOf } from '../lib/time.js';
 import { activeSubjects, colorOf, dayAgg, kindOf, nameOf, todayKey } from '../core/sessions.js';
 import { addManualSession } from '../core/plan.js';
 import { getState, update } from '../services/store.js';
@@ -31,21 +31,21 @@ function gridRow(s, rows, hourStart, label, now) {
 }
 function missedForm(s, key, now) {
   if (key > todayKey(s, now)) return empty('', 'You can’t log time in the future.');
-  const sid = draft.sid ?? activeSubjects(s)[0]?.id ?? '';
-  const from = draft.from || clockHM(now - HOUR), to = draft.to || clockHM(now);
+  const list = activeSubjects(s), sid = list.some(x => x.id === draft.sid) ? draft.sid : list[0]?.id ?? '';
+  const from = draft.from || clockHM(Math.max(now - HOUR, startOf(todayKey(s, now), s.settings.dayStart))), to = draft.to || clockHM(now);
   return html`${subjectChips(s, 'missed-sid', sid, { none: '' })}<div class="two-fields"><label class="field" for="mFrom">From<input class="inp num" type="time" id="mFrom" data-change="missed-time" data-field="from" value="${from}"></label><label class="field" for="mTo">To<input class="inp num" type="time" id="mTo" data-change="missed-time" data-field="to" value="${to}"></label></div>
     <div class="row end">${btn('missed-add', 'Add session', { ic: 'plus', cls: 'pri', data: { sid, from, to }, buzz: 'success' })}</div><p class="note">Times before ${pad(s.settings.dayStart)}:00 belong to the night after this date.</p>`;
 }
 export function renderPlanner(s, now) {
   const key = dayKey(s), a = dayAgg(s, key, now), start = startOf(key, s.settings.dayStart);
   return html`<div class="toolbar">${dateNav('plan-nav', fmtKey(key), key === todayKey(s, now))}</div><div class="grid two">
-    <section class="panel">${head('10-minute grid', sub(`${hm(a.study)} study · ${hm(a.brk)} break`))}<div class="pgrid"><span></span>${[0, 10, 20, 30, 40, 50].map(m => html`<span class="hd">${pad(m)}</span>`)}<span></span>${Array.from({ length: 24 }, (_, h) => gridRow(s, a.list, start + h * HOUR, pad((h + s.settings.dayStart) % 24), now))}</div></section>
+    <section class="panel">${head('10-minute grid', sub(`${hm(a.study)} study · ${hm(a.brk)} break`))}<div class="pgrid"><span></span>${[0, 10, 20, 30, 40, 50].map(m => html`<span class="hd">${pad(m)}</span>`)}<span></span>${Array.from({ length: Math.round((endOf(key, s.settings.dayStart) - start) / HOUR) }, (_, h) => gridRow(s, a.list, start + h * HOUR, pad(new Date(start + h * HOUR).getHours()), now))}</div></section>
     <div class="stack"><section class="panel">${head('Sessions', sub(String(a.list.length)))}${a.list.length ? a.list.map(x => html`<div class="sess" data-key="${x.id}"><i class="dot" style="background:${colorOf(s, x.sid)}"></i><span class="grow cut">${nameOf(s, x.sid)}</span><span class="num dim">${clockHM(x.s0)}–${x.live ? 'now' : clockHM(x.e0)}</span><span class="num len">${hm(x.e0 - x.s0)}</span>${x.live ? html`<span class="tag">live</span>` : html`<button type="button" class="dots" data-act="sess-del" data-id="${x.id}" aria-label="Delete session">${icon('trash')}</button>`}</div>`) : empty('No sessions', 'Forgot to press play? Add the time below.')}</section>
     <section class="panel">${head('Add missed time')}${missedForm(s, key, now)}</section></div></div>`;
 }
 onChange({ 'missed-time': (value, { field }) => { draft = { ...draft, [field]: value }; renderView(); } });
 onAct({
-  'plan-nav': ({ dir }) => { const s = getState(), n = Number(dir); picked = n ? shiftKey(dayKey(s), n) : null; renderView(); },
+  'plan-nav': ({ dir }) => { const s = getState(), n = Number(dir); const to = shiftKey(dayKey(s), n); picked = !n || to === todayKey(s) ? null : to; renderView(); },
   'missed-sid': ({ sid }) => { draft = { ...draft, sid }; renderView(); },
   'missed-add': ({ sid, from, to }) => {
     const r = addManualSession(getState(), { key: dayKey(getState()), sid, from, to }, Date.now());

@@ -1,7 +1,7 @@
 import { html } from '../lib/html.js';
 import { SOUNDS } from '../services/tones.js';
 import { addCustomSound, deleteCustomSound, withoutSound } from '../services/customSounds.js';
-import { playSound, stopPreview } from '../services/sound.js';
+import { decodeSound, playSound, stopPreview } from '../services/sound.js';
 import { update } from '../services/store.js';
 import { onAct, onChange } from '../ui/actions.js';
 import { btn, iconBtn, seg } from '../ui/components.js';
@@ -32,7 +32,7 @@ onChange({
   'snd-file': async file => {
     if (!file) return;
     try {
-      const sound = await addCustomSound(file);
+      const sound = await addCustomSound(file, decodeSound);
       update(s => ({ ...s, settings: { ...s.settings, customSounds: [...s.settings.customSounds, sound] } }));
       choose(sound.id);
       toast(`Added ${sound.name}`);

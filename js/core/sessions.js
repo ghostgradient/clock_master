@@ -5,7 +5,12 @@ import { uid } from './state.js';
 export const STREAK_MIN = 30 * MIN;
 const MIN_SESSION = 1000, IDLE_GAP = 15 * MIN, MERGE_GAP = 5 * MIN, STREAK_LOOKBACK = 400;
 
-export const subjectOf = (s, id) => s.subjects.find(x => x.id === id);
+/* Looked up thousands of times per frame with a long history */
+const subjectMaps = new WeakMap();
+export function subjectOf(s, id) {
+  if (!subjectMaps.has(s.subjects)) subjectMaps.set(s.subjects, new Map(s.subjects.map(x => [x.id, x])));
+  return subjectMaps.get(s.subjects).get(id);
+}
 export const kindOf = (s, id) => subjectOf(s, id)?.kind || 'other';
 export const colorOf = (s, id) => subjectOf(s, id)?.color || '#888888';
 export const nameOf = (s, id) => subjectOf(s, id)?.name || 'Deleted subject';

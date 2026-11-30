@@ -1,5 +1,5 @@
 /* Telegram report text (pure) */
-import { MIN, clamp, clockHM, daysBetween, endOf, fmtKey, hm, hmShort, keyDate, keyOf, shiftKey, startOf, timeInDay } from '../lib/time.js';
+import { MIN, clamp, clockHM, daysBetween, endOf, fmtKey, hm, hmShort, keyDate, keyOf, plural, shiftKey, startOf, timeInDay } from '../lib/time.js';
 import { esc } from '../lib/html.js';
 import { colorOf, dayAgg, flowSteps, bucketByDay, kindOf, sessionsIn, nameOf, streakAt, subjectOf, todayKey } from '../core/sessions.js';
 import { hourLabel, rangeOf, rangeSummary, stepAnchor } from '../core/ranges.js';
@@ -7,7 +7,6 @@ import { hourLabel, rangeOf, rangeSummary, stepAnchor } from '../core/ranges.js'
 const CATCH_UP = 3, LIMIT = 4000, FLOW_MAX = 14, TODO_MAX = 20;
 const SPARK = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
 const signed = ms => `${ms >= 0 ? '+' : '−'}${hm(Math.abs(ms))}`;
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const cut = (text, n) => { const chars = Array.from(text); return chars.length > n ? `${chars.slice(0, n - 1).join('')}…` : text; };
 
 export function colorEmoji(hex) {

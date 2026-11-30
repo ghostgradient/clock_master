@@ -1,11 +1,11 @@
 import { clamp } from '../lib/time.js';
 import { SOUNDS } from './tones.js';
 import { getState } from './store.js';
-import { customURL } from './customSounds.js';
+import { customBytes } from './customSounds.js';
 import { buzz, isIPad, stopBuzz } from './haptics.js';
 
 const RING_LIMIT = 60000, RING_GAP = 700, RING_MIN = 1400, CUSTOM_SECONDS = 6, TAP_LEVEL = .05, CLICK_GAP = 28;
-let ctx = null, master = null, player = null, ringTimer = 0, ringStop = 0;
+let ctx = null, master = null, playing = null, turn = 0, decoded = { id: '', buffer: null }, ringTimer = 0, ringStop = 0;
 const settings = () => getState().settings.sounds;
 
 /* 'ambient' mixes with music and respects the silent switch; alerts switch to 'playback' so they are heard. */
@@ -27,27 +27,43 @@ export function soundName(id) {
   if (!id) return 'Default';
   return (getState().settings.customSounds.find(c => c.id === id) || SOUNDS.find(s => s.id === id) || SOUNDS[0]).name;
 }
+export const decodeSound = bytes => unlockAudio().decodeAudioData(bytes);
+async function customBuffer(id) {
+  if (decoded.id !== id) {
+    const bytes = await customBytes(id);
+    if (!bytes) return null;
+    decoded = { id, buffer: await decodeSound(bytes) };
+  }
+  return decoded.buffer;
+}
+/* Played through the audio context the first tap unlocked. A file that is missing or broken falls back to the chime. */
 async function playCustom(id) {
-  const url = await customURL(id);
-  if (!url) return;
-  player ??= new Audio();
-  player.src = url;
-  player.volume = clamp(settings().volume, 0, 1);
-  await player.play();
+  const mine = ++turn, buffer = await customBuffer(id).catch(error => { console.warn('Custom sound could not play', error); return null; });
+  if (mine !== turn) return;
+  if (!buffer) { playTone(SOUNDS[0]); return; }
+  stopCustom();
+  playing = ctx.createBufferSource();
+  playing.buffer = buffer;
+  playing.connect(master);
+  playing.start();
+}
+function stopCustom() { if (playing) { playing.stop(); playing.disconnect(); } playing = null; }
+function playTone(tone) {
+  if (!unlockAudio()) return 0;
+  tone.play({ ctx, out: master }, ctx.currentTime + .02);
+  return tone.d;
 }
 /* Returns the tone length in seconds (0 when silent) */
 export function playSound(id) {
   if (!settings().on || !id || id === 'none') return 0;
   if (id.startsWith('custom:')) {
-    playCustom(id).catch(error => console.warn('Custom sound could not play', error));
+    if (!unlockAudio()) return 0;
+    playCustom(id).catch(error => console.warn(error));
     return CUSTOM_SECONDS;
   }
-  const tone = SOUNDS.find(s => s.id === id) || SOUNDS[0];
-  if (!unlockAudio()) return 0;
-  tone.play({ ctx, out: master }, ctx.currentTime + .02);
-  return tone.d;
+  return playTone(SOUNDS.find(s => s.id === id) || SOUNDS[0]);
 }
-export function stopPreview() { if (player) { player.pause(); player.currentTime = 0; } }
+export function stopPreview() { turn++; stopCustom(); }
 export function startRinging(id) {
   stopRinging();
   setSession('playback');

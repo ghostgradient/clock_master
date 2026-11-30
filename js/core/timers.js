@@ -15,7 +15,8 @@ export function fracToMs(frac) {
 export function msToFrac(ms) { return ms <= RULER_KNEE ? ms / RULER_KNEE * .5 : .5 + clamp((ms - RULER_KNEE) / (165 * MIN), 0, 1) * .5; }
 export const remaining = (t, now) => t.state === 'run' ? Math.max(0, t.endAt - now) : t.state === 'pause' ? t.remain : 0;
 
-export function startTimer(s, { dur, label = '', sid = '', sound = '' }, now) {
+export function startTimer(s, { dur, label = '', sid: wanted = '', sound = '' }, now) {
+  const sid = usable(s, wanted) ? wanted : '';
   const timer = { id: uid(), label, dur, sid, sound, state: 'run', endAt: now + dur, remain: dur };
   const recents = [{ dur, label }, ...s.recents.filter(r => r.dur !== dur || r.label !== label)].slice(0, 8);
   const base = sid ? track(s, sid, now) : s;
@@ -67,7 +68,7 @@ export const CYCLE_GRACE = 30 * MIN;
 export const phaseMs = (p, phase = p.phase) => (phase === 'work' ? p.work : phase === 'long' ? p.long : p.short) * MIN;
 export const cycleRound = p => p.idx + (p.phase === 'work' ? 1 : 0);
 export function startCycle(s, now) {
-  if (!subjectOf(s, s.pomo.sid)) return s;
+  if (s.pomo.on || !usable(s, s.pomo.sid)) return s;
   return { ...startSubject(s, s.pomo.sid, now), pomo: { ...s.pomo, on: true, phase: 'work', idx: 0, endAt: now + phaseMs(s.pomo, 'work') } };
 }
 export const stopCycle = (s, at) => ({ ...stopRunning(s, at), pomo: { ...s.pomo, on: false } });
@@ -90,12 +91,13 @@ export function advanceCycle(s, now) {
 }
 
 /* ── stopwatch ── */
+const MAX_LAPS = 999;
 export const lapTotal = w => w.laps.reduce((a, b) => a + b, 0);
 export const swElapsed = (w, now) => Math.max(lapTotal(w), w.acc + (w.state === 'run' ? Math.max(0, now - w.startAt) : 0));
 const SW_MOVES = {
   start: (w, now) => w.state === 'run' ? w : { ...w, state: 'run', startAt: now },
   stop: (w, now) => w.state === 'run' ? { ...w, state: 'pause', acc: swElapsed(w, now) } : w,
-  lap: (w, now) => w.state === 'run' ? { ...w, laps: [...w.laps, swElapsed(w, now) - lapTotal(w)] } : w,
+  lap: (w, now) => w.state === 'run' && w.laps.length < MAX_LAPS ? { ...w, laps: [...w.laps, swElapsed(w, now) - lapTotal(w)] } : w,
   reset: () => ({ state: 'idle', startAt: 0, acc: 0, laps: [] })
 };
 export function swAction(s, action, now) {

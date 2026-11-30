@@ -43,7 +43,7 @@ html[data-theme=oled] .bg{display:none}
 .b4{width:38vmax;height:38vmax;right:-4vmax;bottom:-8vmax;background:var(--bl4)}
 /* iOS draws white status text over the page; give it contrast on light themes */
 @media (display-mode:standalone){html[data-scheme=light] body::before{content:"";position:fixed;inset:0 0 auto;height:var(--top);z-index:40;background:rgba(20,22,30,.5);pointer-events:none}}
-#splash{position:fixed;inset:0 0 auto;height:var(--screen);z-index:100;display:grid;place-items:center;padding:32px;background:var(--bg);text-align:center}
+#splash{position:fixed;inset:0 0 auto;height:var(--screen);z-index:100;display:grid;place-content:center;justify-items:center;gap:16px;padding:32px;background:var(--bg);text-align:center}
 
 #shell{position:fixed;inset:0 0 auto;height:var(--screen);display:flex;flex-direction:column}
 .topbar>.row{min-width:0}

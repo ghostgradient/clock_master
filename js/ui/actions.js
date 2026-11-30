@@ -8,12 +8,20 @@ export const onAct = map => Object.entries(map).forEach(([k, fn]) => clicks.set(
 export const onChange = map => Object.entries(map).forEach(([k, fn]) => changes.set(k, fn));
 export const onInput = map => Object.entries(map).forEach(([k, fn]) => inputs.set(k, fn));
 
-/* A second quick tap usually lands on the row that moved up into the deleted one's place */
-const DESTRUCTIVE = /-(del|remove)$|^confirm-yes$/, REPEAT_MS = 400;
+/* A second quick tap usually lands on the row that moved up into the deleted one's place, or on the button that
+   replaced the first (Start turns into Stop) */
+const DESTRUCTIVE = /-(del|remove)$|^confirm-yes$/, ONCE = /^(timer-(start|preset|recent)|missed-add|alarm-save)$/, REPEAT_MS = 400;
+function guardKey({ act, move, dur }) {
+  if (act === 'cycle-start' || act === 'cycle-stop') return 'cycle';
+  if (act === 'sw' && (move === 'start' || move === 'stop')) return 'sw';
+  if (ONCE.test(act)) return `${act}:${dur || ''}`;
+  return DESTRUCTIVE.test(act) || move === 'cancel' ? `${act}:${move || ''}` : '';
+}
 const lastTap = new Map();
-function isRepeat({ act, move }) {
-  if (!DESTRUCTIVE.test(act) && move !== 'cancel') return false;
-  const now = performance.now(), key = `${act}:${move || ''}`, repeat = now - (lastTap.get(key) ?? -Infinity) < REPEAT_MS;
+function isRepeat(data) {
+  const key = guardKey(data);
+  if (!key) return false;
+  const now = performance.now(), repeat = now - (lastTap.get(key) ?? -Infinity) < REPEAT_MS;
   if (!repeat) lastTap.set(key, now);
   return repeat;
 }

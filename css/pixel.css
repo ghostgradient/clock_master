@@ -1,6 +1,9 @@
 /* Pixel theme: stepped borders, keycap buttons, pixel type and LED meters. Loaded last; only touches data-theme=pixel. */
 @font-face{font-family:"Geist Pixel";src:url("../fonts/GeistPixel-Square.woff2") format("woff2");font-weight:400 700;font-display:swap}
+/* Same glyphs with one width for every digit, so running clocks stay still (made from Geist Pixel, OFL) */
+@font-face{font-family:"Clock Digits";src:url("../fonts/ClockDigits.woff2") format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+30-39}
 html[data-theme=pixel]{
+  --pixd:"Clock Digits","Geist Pixel",ui-monospace,SFMono-Regular,Menlo,monospace;
   --pix:"Geist Pixel",ui-monospace,SFMono-Regular,Menlo,monospace;
   --timer:var(--accent);--edge:#343a41;
   --lip:inset 0 -3px 0 rgba(0,0,0,.32);
@@ -22,12 +25,12 @@ html[data-theme=pixel] :is(h2,.tab span,.datebox b){text-transform:uppercase}
 html[data-theme=pixel] :is(h2,.tab span,.datebox b){-webkit-text-stroke:.35px}
 html[data-theme=pixel] h2{font-size:18px}
 html[data-theme=pixel] .sheet-head h2{font-size:22px}
-html[data-theme=pixel] :is(.num,.dial-total,.dial-h,.sw-small,.todo-ring text,.cycle-ring text,.radial-peak,.chart .val,.it,.strip-ticks,.marks span,.pre b,.bars-grid,.bar-label,.pgrid){font-family:var(--pix);letter-spacing:0;font-weight:400}
+html[data-theme=pixel] :is(.num,.dial-total,.dial-h,.sw-small,.todo-ring text,.cycle-ring text,.radial-peak,.chart .val,.it,.strip-ticks,.marks span,.pre b,.bars-grid,.bar-label,.pgrid){font-family:var(--pixd);letter-spacing:0;font-weight:400}
 html[data-theme=pixel] .inp{font-family:var(--font)}
 html[data-theme=pixel] .tab span{font-size:10.5px}
 html[data-theme=pixel] .seg button{font-size:13.5px}
 html[data-theme=pixel] .readout{font-size:clamp(48px,14vw,84px)}
-html[data-theme=pixel] .sw-digits{font-size:clamp(38px,11.5vw,78px)}
+html[data-theme=pixel] .sw-digits{font-size:min(84px,calc(100cqi / (var(--n,8) * .68)))}
 html[data-theme=pixel] .f-big{font-size:clamp(54px,15vw,160px)}
 html[data-theme=pixel] .dial-total{font-size:37px}
 html[data-theme=pixel] .alarm .tm{font-size:34px}

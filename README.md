@@ -51,4 +51,4 @@ npm run test:e2e     # iPhone, iPad and Android layouts
 npm run build:sw     # run after changing any shipped file
 ```
 
-The iPhone haptic technique is adapted from [ios-haptics](https://github.com/tijnjh/ios-haptics), and the drag technique from [haptick](https://github.com/jcruzfff/haptick) and [vibration](https://github.com/ilyassesalama/vibration) (all MIT). The Pixel theme bundles [Geist Pixel](https://github.com/vercel/geist-font) (OFL, `fonts/OFL.txt`) and icons from [Pixelarticons](https://github.com/halfmage/pixelarticons) (MIT, `icons/LICENSE-pixelarticons.txt`).
+The iPhone haptic technique is adapted from [ios-haptics](https://github.com/tijnjh/ios-haptics), and the drag technique from [haptick](https://github.com/jcruzfff/haptick) and [vibration](https://github.com/ilyassesalama/vibration) (all MIT). The Pixel theme bundles [Geist Pixel](https://github.com/vercel/geist-font) (OFL, `fonts/OFL.txt`), plus `ClockDigits`, a fixed-width version of its digits under the same license, and icons from [Pixelarticons](https://github.com/halfmage/pixelarticons) (MIT, `icons/LICENSE-pixelarticons.txt`).

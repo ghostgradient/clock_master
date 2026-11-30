@@ -2,7 +2,7 @@ import { $ } from '../lib/dom.js';
 import { html } from '../lib/html.js';
 import { HOUR, MIN, SEC, clamp, durLabel, mmss } from '../lib/time.js';
 import { removeById } from '../core/plan.js';
-import { nameOf } from '../core/sessions.js';
+import { nameOf, subjectOf } from '../core/sessions.js';
 import { MAX_PICK, PRESETS, cycleRound, fracToMs, isTracking, msToFrac, phaseMs, remaining, skipPhase, startCycle, startTimer, stopCycle, timerAction, uncancel } from '../core/timers.js';
 import { getState, update } from '../services/store.js';
 import { dragHaptics } from '../services/dragHaptics.js';
@@ -80,12 +80,12 @@ function timerCard(s, t, now) {
     <div class="tbtns">${t.state === 'done' ? act('repeat', 'Repeat') : html`${act('plus', '+1m')}${act(t.state === 'run' ? 'pause' : 'resume', '', { cls: 'icon', rest: { ic: t.state === 'run' ? 'pause' : 'play', aria: t.state === 'run' ? 'Pause' : 'Resume', buzz: 'medium' } })}`}${act('cancel', '', { cls: 'icon bad', rest: { ic: 'x', aria: 'Remove timer' } })}</div></div>`;
 }
 function renderTimers(s, now) {
-  const sound = draft.sound || s.settings.sounds.timer;
+  const sound = draft.sound || s.settings.sounds.timer, sid = subjectOf(s, draft.sid)?.archived === false ? draft.sid : '';
   return html`<div class="grid two"><section class="panel">${head('New timer', seg('set', [['wheel', 'Wheel'], ['slider', 'Slider']], s.settings.timePicker, { data: { path: 'settings.timePicker' }, label: 'Picker style' }))}
       <div class="readout num" id="pickOut">${mmss(pick)}</div>${s.settings.timePicker === 'wheel' ? wheelMarkup(COLUMNS, wheelParts(pick)) : ruler()}
       <div class="timer-go">${btn('pick-clear', 'Clear', { cls: 'round' })}${btn('timer-start', 'Start', { cls: 'round go2', buzz: 'medium' })}</div>
-      <input class="inp" id="timerLabel" data-input="timer-label" value="${draft.label}" maxlength="60" placeholder="Label (optional)" autocomplete="off" aria-label="Timer label">
-      <h3 class="list-h">Track time to</h3>${subjectChips(s, 'timer-sid', draft.sid, { none: 'Don’t track' })}
+      <input class="inp" id="timerLabel" data-input="timer-label" value="${draft.label}" maxlength="60" placeholder="Label (optional)" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Timer label">
+      <h3 class="list-h">Track time to</h3>${subjectChips(s, 'timer-sid', sid, { none: 'Don’t track' })}
       <h3 class="list-h">Sound</h3>${btn('timer-sound', soundName(sound), { ic: 'music', cls: 'sm' })}
       <h3 class="list-h">Presets</h3><div class="chips" data-noswipe>${PRESETS.map(d => html`<button type="button" class="pre" data-act="timer-preset" data-dur="${d}" data-buzz="medium" aria-label="Start ${durLabel(d)}"><b class="num">${d >= HOUR ? d / HOUR : d / MIN}</b><small>${d >= HOUR ? 'hr' : 'min'}</small></button>`)}</div></section>
     <div class="stack"><section class="panel">${head('Running', sub(String(s.timers.length)))}${s.timers.length ? s.timers.map(t => timerCard(s, t, now)) : empty('No timers', 'You can run several at once.')}</section>
@@ -126,7 +126,7 @@ function removeTimer(id) {
 }
 onInput({ 'timer-label': value => { draft = { ...draft, label: value }; } });
 onAct({
-  'pick-nudge': ({ min }) => { pick = clamp(pick + Number(min) * MIN, 0, MAX_PICK); renderView(); },
+  'pick-nudge': ({ min }) => { pick = clamp(pick + Number(min) * MIN, 0, Math.max(MAX_PICK, pick)); renderView(); },
   'pick-clear': () => { pick = 0; draft = { label: '', sid: '', sound: '' }; wheel?.set(wheelParts(0)); renderView(); },
   'timer-start': () => begin({ dur: pick, label: draft.label.trim(), sid: draft.sid }),
   'timer-preset': ({ dur }) => begin({ dur: Number(dur), label: '', sid: draft.sid }),

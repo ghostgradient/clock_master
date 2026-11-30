@@ -31,6 +31,7 @@ export function renderView(id = current) {
 function liveItem(s, now) {
   const r = s.running, t = s.timers.filter(x => x.state === 'run').sort((a, b) => a.endAt - b.endAt)[0];
   if (r) return { tab: 'today', color: colorOf(s, r.sid), name: s.pomo.on ? `${s.pomo.phase === 'work' ? 'Focus' : 'Break'} ${mmss(s.pomo.endAt - now)} · ${nameOf(s, r.sid)}` : nameOf(s, r.sid), time: hms(now - r.start), stop: 'live-stop' };
+  if (s.pomo.on) return { tab: 'timer', mode: 'cycle', color: '#8bc34a', name: 'Break', time: mmss(s.pomo.endAt - now), stop: 'live-stop' };
   if (t) return { tab: 'timer', mode: 'timer', color: '#ff9540', name: t.label || 'Timer', time: mmss(remaining(t, now)) };
   return s.sw.state === 'run' ? { tab: 'timer', mode: 'stopwatch', color: '#35f08a', name: 'Stopwatch', time: swFmt(swElapsed(s.sw, now)).replace(/\.\d+$/, '') } : null;
 }

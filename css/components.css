@@ -58,6 +58,7 @@ html[data-theme=oled] .seg button.on{background:rgba(53,240,138,.16);color:var(-
 .li.col{flex-direction:column;align-items:stretch;gap:8px;padding:12px 0}.li.col .seg{width:100%}.li.col .seg button{flex:1;padding:0 4px}
 .li .add-row{margin-top:0}.lt{flex:1;min-width:0;font-size:16px;overflow-wrap:anywhere}.lt small{display:block}
 .note{font-size:13px;color:var(--dim);line-height:1.5;margin:9px 4px 0;text-wrap:pretty}
+.note+.list{margin-top:10px}
 .prog{display:block;height:5px;border-radius:5px;background:var(--track);overflow:hidden}.prog i{display:block;height:100%;border-radius:5px;background:var(--c,var(--accent));transition:width .6s var(--ease)}
 
 #scrim{position:fixed;inset:0 0 auto;height:var(--screen);z-index:50;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .25s;cursor:default}

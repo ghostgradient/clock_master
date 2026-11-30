@@ -202,7 +202,7 @@ test('alarms: late wake rings within the grace period only, snooze and rearm wor
 
 test('to-dos: add, toggle, carry, remove with undo', () => {
   let s = P.addTodo(base(), { text: 'x', day: '2026-09-15' }); const id = s.todos[0].id;
-  assert.ok(P.toggleTodo(s, id, NOW).todos[0].done); assert.equal(P.carryTodos(s, '2026-09-15', '2026-09-16').todos[0].day, '2026-09-16');
+  assert.ok(P.toggleTodo(s, id, NOW).todos[0].done); assert.equal(P.carryTodos(s, '2026-09-16').todos[0].day, '2026-09-16');
   const r = P.removeById(s, 'todos', id); assert.equal(r.state.todos.length, 0); assert.deepEqual(r.undo(r.state).todos, s.todos); assert.equal(r.undo(s), s);
   assert.equal(P.removeById(s, 'todos', 'none').state, s); assert.equal(P.removeById(s, 'todos', 'none').undo(s), s);
 });

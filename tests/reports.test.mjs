@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, normalize } from '../js/core/state.js';
 import { dailyReport, dueReport, reportTime } from '../js/services/report.js';
-import { dueAlarms, finishTimers, forgetRing, openRings } from '../js/core/timers.js';
+import { carryTodos } from '../js/core/plan.js';
+import { startCycle, startTimer, swAction, dueAlarms, finishTimers, forgetRing, openRings } from '../js/core/timers.js';
 
 const M = 6e4, H = 36e5, at = (d, h, m = 0) => new Date(2026, 8, d, h, m).getTime();
 const base = defaults(), sess = (id, start, end) => ({ id, sid: 'deep', start, end });
@@ -54,4 +55,19 @@ test('a timer that ended long ago is told apart from one that just ended', () =>
   const run = endAt => ({ ...base, timers: [{ id: 't', dur: H, label: '', sid: '', sound: '', state: 'run', endAt, remain: H }] });
   assert.equal(finishTimers(run(at(16, 7)), at(16, 9)).late.length, 1);
   assert.equal(finishTimers(run(at(16, 7)), at(16, 7, 5)).late.length, 0);
+});
+test('unfinished tasks from any earlier day can be brought along', () => {
+  const s = { ...base, todos: [{ id: 'a', day: '2026-09-10', text: 'x', sid: '', done: false }, { id: 'b', day: '2026-09-11', text: 'y', sid: '', done: true }, { id: 'c', day: '2026-09-20', text: 'z', sid: '', done: false }] };
+  assert.deepEqual(carryTodos(s, '2026-09-16').todos.map(t => t.day), ['2026-09-16', '2026-09-11', '2026-09-20']);
+});
+test('a removed subject is never tracked by a timer or a cycle, and a running cycle is not restarted', () => {
+  const s = { ...base, subjects: base.subjects.map(x => x.id === 'deep' ? { ...x, archived: true } : x) };
+  assert.deepEqual([startTimer(s, { dur: M, sid: 'deep' }, 0).timers[0].sid, startTimer(s, { dur: M, sid: 'gone' }, 0).running], ['', null]);
+  assert.equal(startCycle(s, 0).pomo.on, false);
+  const on = startCycle(base, at(16, 9));
+  assert.equal(startCycle(on, at(16, 10)), on);
+});
+test('the stopwatch stops at 999 laps, the number that can be saved', () => {
+  const s = { ...base, sw: { state: 'run', startAt: 0, acc: 0, laps: Array(999).fill(1) } };
+  assert.equal(swAction(s, 'lap', 5000).sw.laps.length, 999);
 });

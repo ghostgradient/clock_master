@@ -1,5 +1,5 @@
 import { html } from '../lib/html.js';
-import { MIN, endOf, fmtKey, hm, keyDate, shiftKey, startOf } from '../lib/time.js';
+import { MIN, endOf, fmtKey, hm, keyDate, plural, shiftKey, startOf } from '../lib/time.js';
 import { activeSubjects, bucketByDay, colorOf, flowSummary, kindOf, nameOf, streakAt, subjectOf, todayKey } from '../core/sessions.js';
 import { HABIT_AXES, habitScores, rangeOf, rangeSummary, stepAnchor } from '../core/ranges.js';
 import { withDemo, withoutDemo } from '../core/plan.js';
@@ -39,7 +39,7 @@ function barDays(s, range, map) {
 }
 function kpis(s, sm, prev, flow, now) {
   const goal = s.settings.goalMin * MIN, delta = sm.study - prev.study, day = mode === 'day', streak = streakAt(s, todayKey(s, now), now);
-  return html`<div class="grid four">${kpi('Studied', hm(sm.study), `${delta >= 0 ? '▲' : '▼'} ${hm(Math.abs(delta))} vs previous`)}${kpi(day ? 'Goal' : 'Daily average', day ? (goal ? `${Math.round(sm.study / goal * 100)}%` : '—') : hm(sm.study / sm.elapsed), goal ? `goal ${hm(goal)} a day` : 'no goal set')}${kpi('Longest focus', hm(sm.longest), day ? `${flow.blocks} blocks · ${flow.switches} switches` : sm.best ? `best ${fmtKey(sm.best.key, { weekday: 'short', day: 'numeric' })} · ${hm(sm.best.ms)}` : 'no best day yet')}${kpi('Streak', `${streak} day${streak === 1 ? '' : 's'}`, '30m+ of study')}</div>`;
+  return html`<div class="grid four">${kpi('Studied', hm(sm.study), `${delta >= 0 ? '▲' : '▼'} ${hm(Math.abs(delta))} vs previous`)}${kpi(day ? 'Goal' : 'Daily average', day ? (goal ? `${Math.round(sm.study / goal * 100)}%` : '—') : hm(sm.study / sm.elapsed), goal ? `goal ${hm(goal)} a day` : 'no goal set')}${kpi('Longest focus', hm(sm.longest), day ? `${plural(flow.blocks, 'block')} · ${plural(flow.switches, 'switch', 'switches')}` : sm.best ? `best ${fmtKey(sm.best.key, { weekday: 'short', day: 'numeric' })} · ${hm(sm.best.ms)}` : 'no best day yet')}${kpi('Streak', plural(streak, 'day'), '30m+ of study')}</div>`;
 }
 export const statsView = {
   render(s, now, width) {
@@ -51,13 +51,13 @@ export const statsView = {
     ${kpis(s, sm, prev, flow, now)}
     <section class="panel chart" data-key="bars-${mode}">${mode === 'day' ? html`${head('Sessions')}${dayGantt(s, key, now)}` : html`${head('Study per day', sub('tap a bar to open it'))}${barChart(s, barDays(s, range, map), s.settings.goalMin * MIN, now)}`}</section>
     <div class="grid two"><section class="panel chart">${head('Subject balance')}${subjectRadar(s, sm, prev)}</section><section class="panel chart">${head('Study habits')}${habitRadar(s, sm, prev)}</section></div>
-    <section class="panel chart">${head(`Flow of ${flowKey === today ? 'today' : fmtKey(flowKey)}`, flow.blocks ? sub(`${flow.switches} switches · avg ${hm(flow.avg)}`) : '')}${flowChart(s, flowKey, inner, now)}</section>
+    <section class="panel chart">${head(`Flow of ${flowKey === today ? 'today' : fmtKey(flowKey)}`, flow.blocks ? sub(`${plural(flow.switches, 'switch', 'switches')} · avg ${hm(flow.avg)}`) : '')}${flowChart(s, flowKey, inner, now)}</section>
     <div class="grid two"><section class="panel chart">${head('Focus clock', sub('by hour'))}${hourRadial(s, startOf(range.from, ds), endOf(range.to, ds), now)}</section><section class="panel chart">${head('Consistency', sub(`${HEAT_WEEKS} weeks`))}${heatmap(s, heatEnd, map, now)}<h3 class="list-h">Where the time went</h3>${breakdown(s, sm.by)}</section></div>`;
   }
 };
 onAct({
   'stat-mode': ({ value }) => { mode = JSON.parse(value); renderView(); },
-  'stat-nav': ({ dir }) => { const n = Number(dir); anchor = n ? stepAnchor(mode, anchor || todayKey(getState()), n) : null; renderView(); },
+  'stat-nav': ({ dir }) => { const n = Number(dir); const to = stepAnchor(mode, anchor || todayKey(getState()), n); anchor = !n || to === todayKey(getState()) ? null : to; renderView(); },
   'stat-day': ({ day }) => { mode = 'day'; anchor = day; renderView(); },
   'demo-load': () => { update(s => withDemo(withoutDemo(s), Date.now())); toast('Demo loaded. Reports ignore it'); },
   'demo-clear': () => { update(withoutDemo); toast('Demo data cleared'); }

@@ -18,7 +18,7 @@ export function openSubjects() {
   openSheet({
     title: 'Subjects',
     view: s => html`<p class="note">Only Study subjects add to your total, streak and goal.</p><div class="list">${activeSubjects(s).map(x => html`<button type="button" class="li tap" data-key="${x.id}" data-act="subject-edit" data-sid="${x.id}"><i class="dot l" style="background:${x.color}"></i><span class="lt">${x.name}</span>${icon('right')}</button>`)}</div>
-      <div class="add-row"><input class="inp" id="newSubject" data-enter="subject-add" maxlength="80" placeholder="New subject" autocomplete="off" enterkeyhint="done" aria-label="New subject">${btn('subject-add', '', { ic: 'plus', cls: 'pri icon', aria: 'Add subject', buzz: 'success' })}</div>`
+      <div class="add-row"><input class="inp" id="newSubject" data-enter="subject-add" maxlength="80" placeholder="New subject" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="New subject">${btn('subject-add', '', { ic: 'plus', cls: 'pri icon', aria: 'Add subject', buzz: 'success' })}</div>`
   });
 }
 export function openSubject(id) {
@@ -28,7 +28,7 @@ export function openSubject(id) {
       const x = subjectOf(s, id);
       if (!x) return '';
       const index = s.subjects.indexOf(x);
-      return html`<input class="inp" id="subjectName" data-change="subject-name" data-sid="${id}" maxlength="80" value="${x.name}" autocomplete="off" aria-label="Name">
+      return html`<input class="inp" id="subjectName" data-change="subject-name" data-sid="${id}" maxlength="80" value="${x.name}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Name">
       <h3 class="list-h">Color</h3><div class="swatches">${COLORS.map((c, i) => html`<button type="button" class="${c === x.color ? 'on' : ''}" style="background:${c}" data-act="subject-color" data-sid="${id}" data-color="${c}" aria-label="Color ${i + 1}" aria-pressed="${c === x.color ? 'true' : 'false'}"></button>`)}</div>
       <h3 class="list-h">Counts as</h3>${seg('subject-kind', KINDS, x.kind, { data: { sid: id }, label: 'Counts as' })}
       <div class="list gap-t"><div class="li"><span class="lt">Daily goal</span>${stepper(`subjects.${index}.goal`, x.goal, x.goal ? `${x.goal} min` : 'None', { step: 15, max: 960, label: 'Daily goal' })}</div></div>
@@ -42,7 +42,7 @@ export function openDdays() {
     view: s => {
       const key = todayKey(s), list = [...s.ddays].sort((a, b) => a.date < b.date ? -1 : 1);
       return html`<div class="list">${list.length ? list.map(d => html`<div class="li" data-key="${d.id}"><span class="dd-n num">${ddayLabel(d, key)}</span><span class="lt">${d.name}<small>${fmtKey(d.date, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}</small></span>${iconBtn('dday-del', 'trash', `Delete ${d.name}`, { data: { id: d.id } })}</div>`) : html`<p class="note">None yet. Add an exam, a contest, or a trip.</p>`}</div>
-      <h3 class="list-h">Add a countdown</h3><input class="inp" id="ddName" data-enter="dday-add" maxlength="80" placeholder="Name" autocomplete="off" aria-label="Name"><div class="add-row"><input class="inp" id="ddDate" type="date" aria-label="Date" value="${shiftKey(key, 7)}" data-preserve>${btn('dday-add', 'Add', { ic: 'plus', cls: 'pri', buzz: 'success' })}</div>`;
+      <h3 class="list-h">Add a countdown</h3><input class="inp" id="ddName" data-enter="dday-add" maxlength="80" placeholder="Name" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Name"><div class="add-row"><input class="inp" id="ddDate" type="date" aria-label="Date" value="${shiftKey(key, 7)}" data-preserve>${btn('dday-add', 'Add', { ic: 'plus', cls: 'pri', buzz: 'success' })}</div>`;
     }
   });
 }
@@ -59,8 +59,9 @@ onAct({
     update(s => ({ ...s, subjects: [...s.subjects, { id: uid(), name, color: COLORS[s.subjects.length % COLORS.length], kind: 'study', goal: 60, archived: false }] }));
   },
   'subject-del': ({ sid }) => {
-    const x = subjectOf(getState(), sid), used = getState().sessions.some(y => y.sid === sid);
-    confirmSheet({ title: `Remove ${x.name}?`, body: used ? 'It disappears from your lists. Its recorded time stays in your statistics.' : 'It has no recorded time yet.', ok: 'Remove', danger: true, back: () => openSubject(sid), run: () => { update(s => removeSubject(s, sid, Date.now())); openSubjects(); } });
+    const x = subjectOf(getState(), sid), used = getState().sessions.some(y => y.sid === sid), { pomo, running } = getState();
+    const stops = pomo.on && [pomo.sid, pomo.breakSid].includes(sid) ? ' The focus cycle that uses it ends now.' : running?.sid === sid ? ' Its running session ends now.' : '';
+    confirmSheet({ title: `Remove ${x.name}?`, body: (used ? 'It disappears from your lists. Its recorded time stays in your statistics.' : 'It has no recorded time yet.') + stops, ok: 'Remove', danger: true, back: () => openSubject(sid), run: () => { update(s => removeSubject(s, sid, Date.now())); openSubjects(); } });
   },
   'ddays-open': openDdays,
   'dday-add': () => {

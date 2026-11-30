@@ -685,6 +685,75 @@ test('telegram: a report sent by hand before its time does not replace the eveni
   assert.deepEqual((await stored()).settings.sent, {});
   await context.close();
 });
+test('stopwatch digits stay inside their panel in every theme, width and length', async () => {
+  for (const width of [320, 375, 820, 834, 1024, 1180]) {
+    const { page, context } = await open({ engine: 'webkit', viewport: { width, height: 1100 } }, { state: { sw: { state: 'pause', startAt: 0, acc: 754320, laps: [6e4] }, settings: { tab: 'timer', timerMode: 'stopwatch', hintSwipe: 1 } } });
+    for (const theme of ['pixel', 'oled', 'midnight', 'daylight']) for (const text of ['12:34.32', '1:12:34.32', '10:44:44.44']) {
+      const spill = await page.evaluate(({ theme, text }) => {
+        document.documentElement.dataset.theme = theme;
+        const d = document.querySelector('.sw-digits'), r = document.createRange(), panel = d.closest('.panel').getBoundingClientRect();
+        d.textContent = text; d.style.setProperty('--n', text.length); r.selectNodeContents(d);
+        const b = r.getBoundingClientRect();
+        return Math.round(Math.max(b.right - panel.right, panel.left - b.left) + 10);
+      }, { theme, text });
+      assert.ok(spill <= 0, `${width} ${theme} ${text}: ${spill}`);
+    }
+    await context.close();
+  }
+});
+test('pixel digits share one width, so a running clock does not jump', async () => {
+  const { page, context } = await open(IPAD);
+  await page.evaluate(() => document.fonts.load('40px "Clock Digits"', '0123'));
+  const widths = await page.evaluate(() => { const e = document.createElement('span'); e.className = 'num sw-digits'; e.style.cssText = 'position:absolute;font-size:40px'; document.body.append(e); return [...'0123456789'].map(c => { e.textContent = c.repeat(10); return Math.round(e.getBoundingClientRect().width * 10); }); });
+  assert.equal(new Set(widths).size, 1, widths.join());
+  await context.close();
+});
+test('names are typed exactly as written: autocorrect is off', async () => {
+  const { page, context } = await open(IPAD);
+  await page.click('[data-act=subjects-open]'); await page.waitForTimeout(450);
+  assert.equal(await page.getAttribute('#newSubject', 'autocorrect'), 'off');
+  await context.close();
+});
+test('stats: the goal label is visible above the bars, and the flow has an arrow for every step', async () => {
+  const now = new Date(); now.setHours(12, 0, 0, 0);
+  const at = h => now.getTime() - 12 * H + h * H, sessions = [['deep', 6, 9], ['brk', 9, 9.5], ['reading', 9.5, 11.5]].map(([sid, a, b], i) => ({ id: `s${i}`, sid, start: at(a) - 24 * H, end: at(b) - 24 * H }));
+  const { page, context, errors } = await open(IPAD, { state: { sessions, settings: { tab: 'stats', goalMin: 60, dayStart: 0, hintSwipe: 1 } } });
+  assert.ok(await page.evaluate(() => { const e = document.querySelector('.bars-grid em'), r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return document.querySelector('.bars-grid em').textContent === 'goal' && b.width > 10 && Number(getComputedStyle(e).zIndex) > 0; }));
+  await page.click('[data-act=stat-mode][data-value=\'"day"\']'); await page.waitForTimeout(300);
+  await page.click('[data-act=stat-nav][data-dir="-1"]'); await page.waitForTimeout(300);
+  assert.equal(await page.locator('svg .arrow').count(), 2);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+test('a custom sound that is missing falls back to the chime', async () => {
+  const { page, context } = await open(CHROME, { state: { timers: [{ id: 't', label: 'x', dur: 6e4, sound: 'custom:gone', state: 'run', endAt: Date.now() + 2500, remain: 6e4 }], settings: { hintSwipe: 1 } } });
+  await page.evaluate(() => { window.tones = 0; const real = BaseAudioContext.prototype.createOscillator; BaseAudioContext.prototype.createOscillator = function () { window.tones++; return real.call(this); }; });
+  await page.mouse.click(5, 300);
+  await page.waitForSelector('#ring.on'); await page.waitForTimeout(700);
+  assert.ok(await page.evaluate(() => window.tones) > 0);
+  await context.close();
+});
+test('a quick second tap on Start cycle or Start does not undo or repeat it', async () => {
+  const { page, context, stored } = await open(CHROME, { state: { settings: { tab: 'timer', timerMode: 'cycle', hintSwipe: 1 } } });
+  const at = async sel => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const [x, y] = await at('[data-act=cycle-start]');
+  await page.mouse.click(x, y); await page.waitForTimeout(120); await page.mouse.click(x, y); await page.waitForTimeout(300);
+  assert.equal((await stored()).pomo.on, true);
+  await page.click('[data-act=cycle-stop]'); await page.waitForTimeout(300);
+  await page.click('[data-act=set][data-value=\'"timer"\']'); await page.waitForTimeout(300);
+  const [a, b] = await at('[data-act=timer-start]');
+  await page.mouse.click(a, b); await page.waitForTimeout(100); await page.mouse.click(a, b);
+  assert.equal((await stored()).timers.length, 1);
+  await context.close();
+});
+test('a module that cannot load shows a message with Reload instead of a blank page', async () => {
+  const context = await browsers.webkit.newContext({ proxy: proxy.options, serviceWorkers: 'block' }), page = await context.newPage();
+  await page.route('**/js/main.js', route => route.fulfill({ status: 404, body: '' }));
+  await page.goto(base);
+  await page.waitForSelector('#bootReload');
+  assert.match(await page.locator('#splash').innerText(), /Your data is safe/);
+  await context.close();
+});
 test('works offline after the first visit', async () => {
   const { page, context } = await open(CHROME, { sw: true });
   await page.evaluate(() => navigator.serviceWorker.ready);

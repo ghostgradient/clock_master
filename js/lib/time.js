@@ -1,4 +1,5 @@
 export const SEC = 1e3, MIN = 6e4, HOUR = 36e5, DAY = 864e5;
+export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 export const pad = n => String(n).padStart(2, '0');
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
