@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, normalize } from '../js/core/state.js';
 import { dailyReport, dueReport, reportTime } from '../js/services/report.js';
-import { carryTodos } from '../js/core/plan.js';
+import { carryTodos, editSession } from '../js/core/plan.js';
 import { startCycle, startTimer, swAction, dueAlarms, finishTimers, forgetRing, openRings } from '../js/core/timers.js';
 
 const M = 6e4, H = 36e5, at = (d, h, m = 0) => new Date(2026, 8, d, h, m).getTime();
@@ -70,4 +70,16 @@ test('a removed subject is never tracked by a timer or a cycle, and a running cy
 test('the stopwatch stops at 999 laps, the number that can be saved', () => {
   const s = { ...base, sw: { state: 'run', startAt: 0, acc: 0, laps: Array(999).fill(1) } };
   assert.equal(swAction(s, 'lap', 5000).sw.laps.length, 999);
+});
+test('a recorded session can be edited, and an untouched time keeps its seconds', () => {
+  const one = { id: 'x', sid: 'deep', start: at(16, 9) + 12345, end: at(16, 10) + 678 }, s = { ...base, sessions: [one, sess('y', at(16, 12), at(16, 13))] }, now = at(16, 20);
+  const edit = (o, when = now) => editSession(s, 'x', { sid: 'deep', from: '09:00', to: '10:00', ...o }, when);
+  assert.deepEqual(edit({ sid: 'reading' }).state.sessions[0], { ...one, sid: 'reading' });
+  assert.deepEqual([edit({ to: '10:30' }).state.sessions[0].start, edit({ to: '10:30' }).state.sessions[0].end], [one.start, at(16, 10, 30)]);
+  assert.match(edit({ to: '12:30' }).message, /overlaps/);
+  assert.match(edit({ to: '23:00' }).error, /future/);
+  assert.match(edit({ from: '05:00', to: '04:00' }, at(18, 9)).error, /16 hours/);
+  assert.match(edit({ from: '' }).error, /Choose/);
+  assert.match(editSession(s, 'gone', {}, now).error, /no longer/);
+  assert.equal(edit({}).old, one);
 });

@@ -24,3 +24,6 @@ html[data-theme=pixel] .tab .ic{width:24px;height:24px}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tabbar::before{background:color-mix(in srgb,var(--bg) 90%,var(--text))}}
 @media (prefers-reduced-transparency:reduce){.tabbar::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--bg) 92%,var(--text))}.dock-edge{display:none}.tab-ind{-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){.tabbar{--tint:color-mix(in srgb,var(--bg) 92%,transparent)}}
+/* Loaded last, so these win over every theme */
+@media (prefers-reduced-transparency:reduce){html:not([data-theme=pixel],[data-theme=oled]) :is(.panel,.sheet,.view-seg .seg){-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--bg) 94%,var(--text))}.ring{-webkit-backdrop-filter:none;backdrop-filter:none;background:#000}}
+@media (prefers-contrast:more){html[data-theme][data-scheme]{--dim:var(--text);--mute:var(--text);--line:color-mix(in srgb,var(--text) 55%,transparent);--line-strong:color-mix(in srgb,var(--text) 45%,transparent)}html[data-theme] .panel{border:1px solid var(--line)}html:not([data-theme=pixel],[data-theme=oled]) .panel{background:color-mix(in srgb,var(--bg) 88%,transparent)}}

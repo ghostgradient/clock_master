@@ -19,7 +19,7 @@ function subjectRadar(s, sm, prev) {
   const subjects = activeSubjects(s).filter(x => x.kind !== 'break');
   if (subjects.length < 3) return empty('', 'Add at least 3 subjects to draw this chart.');
   const goals = subjects.map(x => x.goal * MIN * sm.elapsed), now = subjects.map(x => sm.by[x.id] || 0), was = subjects.map(x => prev.by[x.id] || 0), max = Math.max(1, ...goals, ...now, ...was);
-  const series = [{ name: `This ${mode}`, color: 'var(--accent)', fill: mix('var(--accent)'), values: now.map(v => v / max), raw: now.map(hm) }, { name: `Previous ${mode}`, color: 'var(--dim)', dash: '5 4', values: was.map(v => v / max), raw: was.map(hm) }, ...(goals.some(Boolean) ? [{ name: 'Goal so far', color: 'var(--gold)', dash: '2 4', values: goals.map(v => v / max) }] : [])];
+  const series = [{ name: `This ${mode}`, color: 'var(--accent)', fill: mix('var(--accent)'), values: now.map(v => v / max), raw: now.map(hm) }, { name: `Previous ${mode}`, color: 'var(--dim)', dash: '5 4', values: was.map(v => v / max), raw: was.map(hm) }, ...(goals.some(Boolean) ? [{ name: 'Goal so far', color: 'var(--gold)', dash: '2 4', values: goals.map(v => v / max), say: goals.map(hm) }] : [])];
   return html`${radarChart(subjects.map(x => x.name), series)}${legend(series)}`;
 }
 function habitRadar(s, sm, prev) {

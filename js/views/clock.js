@@ -15,10 +15,10 @@ const repeatText = days => !days.length ? 'Once' : days.length === 7 ? 'Every da
 export function inText(ms) { const m = Math.max(1, Math.ceil(ms / MIN)), h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m` : `${m}m`; }
 function city(tz, i, now) {
   const p = tzParts(tz, now);
-  return html`<div class="city" data-key="${tz}">${analogFace(p)}<div class="grow"><small>${tzOffsetLabel(tz, now)}</small><b class="cut">${cityName(tz)}</b></div><span class="tm num">${pad(p.h)}:${pad(p.mi)}</span>${i ? html`<button type="button" class="dots" data-act="city-del" data-tz="${tz}" aria-label="Remove ${cityName(tz)}">${icon('x')}</button>` : ''}</div>`;
+  return html`<div class="city" data-key="${tz}">${analogFace(p)}<div class="grow"><small>${tzOffsetLabel(tz, now)}</small><b class="cut">${cityName(tz)}</b></div><span class="tm num">${pad(p.h)}:${pad(p.mi)}</span>${i ? html`<button type="button" class="dots" data-act="city-del" data-tz="${tz}" aria-label="Remove ${cityName(tz)}">${icon('x')}</button>` : html`<span class="dots" aria-hidden="true"></span>`}</div>`;
 }
 function alarm(a, now) {
-  return html`<div class="alarm ${a.on ? '' : 'off'}" data-key="${a.id}"><button type="button" class="alarm-main" data-act="alarm-edit" data-id="${a.id}" aria-label="Edit alarm ${a.time}"><span class="tm num">${a.time}</span><small>${a.label || 'Alarm'} · ${repeatText(a.days)}${a.on ? ` · in ${inText(a.snooze ? a.snooze - now : nextAlarmIn(a, now))}` : ''}</small></button><input class="switch" type="checkbox" switch id="al-${a.id}" data-change="alarm-on" data-id="${a.id}" aria-label="Alarm ${a.time}" ${a.on ? html`checked` : ''}></div>`;
+  return html`<div class="alarm ${a.on ? '' : 'off'}" data-key="${a.id}"><button type="button" class="alarm-main" data-act="alarm-edit" data-id="${a.id}" aria-label="Edit alarm ${a.time}"><span class="tm num">${a.time}</span><small>${a.label || 'Alarm'} · ${repeatText(a.days)}${a.on ? ` · in ${inText(a.snooze ? a.snooze - now : nextAlarmIn(a, now))}` : ''}</small></button><label class="sw-hit" for="al-${a.id}"><input class="switch" type="checkbox" switch id="al-${a.id}" data-change="alarm-on" data-id="${a.id}" aria-label="Alarm ${a.time}" ${a.on ? html`checked` : ''}></label></div>`;
 }
 export const clockView = {
   needsTick: () => true,

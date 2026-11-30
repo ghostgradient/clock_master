@@ -8,12 +8,13 @@ import { dragHaptics } from '../services/dragHaptics.js';
 const ROW = 36, RADIUS = 104, SLOTS = 9, HALF = 4, SLOP = 6, REST = .004;
 const KEYS = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
 
-/* columns: [{ id, size, unit, name }] */
+const unitText = (c, n) => `${n} ${n === 1 && c.one ? c.one : c.unit}`;
+/* columns: [{ id, size, unit, one, name }] */
 export const wheelMarkup = (columns, values) => html`<div class="wheel" id="wheel" data-preserve data-noswipe>${columns.map(c =>
-  html`<div class="wcol" data-unit="${c.id}" data-size="${c.size}" role="spinbutton" tabindex="0" aria-label="${c.name}" aria-valuemin="0" aria-valuemax="${c.size - 1}" aria-valuenow="${values[c.id]}"><div class="drum" aria-hidden="true">${Array.from({ length: SLOTS }, () => html`<div class="it"></div>`)}</div><span aria-hidden="true">${c.unit}</span></div>`)}</div>`;
+  html`<div class="wcol" data-unit="${c.id}" data-size="${c.size}" role="spinbutton" tabindex="0" aria-label="${c.name}" aria-valuemin="0" aria-valuemax="${c.size - 1}" aria-valuenow="${values[c.id]}" aria-valuetext="${unitText(c, values[c.id])}" data-unit-one="${c.one || c.unit}" data-unit-many="${c.unit}"><div class="drum" aria-hidden="true">${Array.from({ length: SLOTS }, () => html`<div class="it"></div>`)}</div><span aria-hidden="true">${values[c.id] === 1 && c.one ? c.one : c.unit}</span></div>`)}</div>`;
 
 function createColumn(el, value, onDetent) {
-  const size = Number(el.dataset.size), slots = $$('.it', el);
+  const size = Number(el.dataset.size), slots = $$('.it', el), label = el.lastElementChild;
   let pos = value, frame = 0, shown = value, motion = null;
   function paint() {
     const centre = Math.round(pos);
@@ -30,7 +31,10 @@ function createColumn(el, value, onDetent) {
     const now = wrap(Math.round(pos), size);
     if (now === shown) return;
     shown = now;
+    const unit = now === 1 ? el.dataset.unitOne : el.dataset.unitMany;
     el.setAttribute('aria-valuenow', now);
+    el.setAttribute('aria-valuetext', `${now} ${unit}`);
+    if (label.textContent !== unit) label.textContent = unit;
     onDetent();
   }
   function stop() { cancelAnimationFrame(frame); const moving = !!motion; motion = null; return moving; }
@@ -58,7 +62,9 @@ function createColumn(el, value, onDetent) {
 export function mountWheel(root, values, onDetent, onTick) {
   const read = () => Object.fromEntries(columns.map(c => [c.el.dataset.unit, c.value]));
   const haptic = dragHaptics(root, { onTap: () => { /* the tap itself is handled on pointerup */ } });
-  let quiet = false, grab = null;
+  let quiet = false;
+  /* One entry per finger, so two columns can turn at once */
+  const grabs = new Map();
   const columns = $$('.wcol', root).map(el => createColumn(el, values[el.dataset.unit], () => {
     if (quiet) return;
     onDetent(read());
@@ -71,26 +77,30 @@ export function mountWheel(root, values, onDetent, onTick) {
   }, { c: columns[0], d: Infinity }).c;
 
   root.addEventListener('pointerdown', e => {
-    if (grab || (e.pointerType === 'mouse' && e.button)) return;
+    const col = columnAt(e.clientX);
+    if ((e.pointerType === 'mouse' && e.button) || [...grabs.values()].some(g => g.col === col)) return;
     quiet = false;
-    const col = columnAt(e.clientX), caught = col.stop();
+    const caught = col.stop();
     root.setPointerCapture(e.pointerId);
-    grab = { id: e.pointerId, col, caught, y: e.clientY, pos: col.pos, moved: false, samples: [{ t: e.timeStamp, p: col.pos }] };
+    grabs.set(e.pointerId, { col, caught, y: e.clientY, pos: col.pos, moved: false, samples: [{ t: e.timeStamp, p: col.pos }] });
   });
   root.addEventListener('pointermove', e => {
-    if (!grab || e.pointerId !== grab.id) return;
+    let grab = grabs.get(e.pointerId);
+    if (!grab) return;
     const dy = e.clientY - grab.y;
     if (!grab.moved && Math.abs(dy) < SLOP) return;
     /* Start from the slop edge so the wheel does not jump */
     if (!grab.moved) grab = { ...grab, moved: true, y: grab.y + Math.sign(dy) * SLOP };
     const p = grab.pos - (e.clientY - grab.y) / ROW;
     grab = { ...grab, samples: [...grab.samples.slice(-7), { t: e.timeStamp, p }] };
+    grabs.set(e.pointerId, grab);
     grab.col.moveTo(p);
   });
   const end = e => {
-    if (!grab || e.pointerId !== grab.id) return;
+    const grab = grabs.get(e.pointerId);
+    if (!grab) return;
     const { col, moved, caught, samples } = grab, box = root.getBoundingClientRect();
-    grab = null;
+    grabs.delete(e.pointerId);
     if (moved) { const { target, tau } = release(col.pos, e.type === 'pointerup' ? speed(samples, e.timeStamp) : 0); col.run(target, tau); }
     else col.run(Math.round(col.pos) + (caught || e.type !== 'pointerup' ? 0 : rowsFromTap(e.clientY - (box.top + box.bottom) / 2, RADIUS)), .1);
   };
@@ -113,5 +123,6 @@ export function mountWheel(root, values, onDetent, onTick) {
     quiet = false;
     col.run(col.aim + by, .06);
   });
-  return { set(next) { quiet = true; columns.forEach(c => c.set(next[c.el.dataset.unit])); } };
+  /* finish() ends a spin at once, so Start uses the number the wheel was going to stop on */
+  return { finish() { columns.forEach(c => { const to = c.aim; c.stop(); c.moveTo(to); }); }, set(next) { quiet = true; columns.forEach(c => c.set(next[c.el.dataset.unit])); } };
 }

@@ -3,6 +3,7 @@ import { DAY, clamp, clockHM, durLabel, fmtKey, keyOf } from './lib/time.js';
 import { nameOf, noteTime, stopForgotten } from './core/sessions.js';
 import { advanceCycle, armAlarms, dueAlarms, finishTimers, forgetRing, openRings, snoozeAlarm, swAction, timerAction } from './core/timers.js';
 import { flush, getState, keepSaving, load, setSaveHandlers, subscribe, sync, update, watchOtherTabs } from './services/store.js';
+import { initDailyBackup } from './services/dailyBackup.js';
 import { initHaptics } from './services/haptics.js';
 import { BUSY, inOneWindow } from './services/oneWindow.js';
 import { playSound, unlockAudio } from './services/sound.js';
@@ -23,7 +24,9 @@ import { planView } from './views/plan.js';
 import { statsView } from './views/stats.js';
 import { timerView } from './views/timer.js';
 import { todayView } from './views/today.js';
+import './sheets/copies.js';
 import './sheets/lists.js';
+import './sheets/session.js';
 import { exportBackup, exportUnreadable } from './sheets/settings.js';
 
 const VIEWS = { today: todayView, timer: timerView, clock: clockView, plan: planView, stats: statsView };
@@ -88,7 +91,7 @@ function advance(now) {
     update(() => kept);
     const name = nameOf(before, before.running.sid);
     notify('Session stopped', `${name} ran for ${before.settings.maxSessionH} hours`);
-    toast(`${name} ran ${before.settings.maxSessionH}h, so it was stopped. Adjust it in Plan.`, { ms: 6000 });
+    toast(`${name} ran ${before.settings.maxSessionH}h, so it was stopped. Adjust it in Plan → Planner.`, { ms: 6000 });
   }
 }
 function isDue(now) {
@@ -188,6 +191,7 @@ function boot() {
   initHaptics();
   subscribe(scheduleRefresh);
   watchOtherTabs();
+  initDailyBackup();
   document.addEventListener('keydown', onKey);
   document.addEventListener('pointerdown', unlockAudio, { once: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { lastSecond = 0; tick(); refresh(); } });

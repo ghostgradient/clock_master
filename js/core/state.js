@@ -37,7 +37,7 @@ export function defaults() {
     alarms: [],
     pomo: { work: 25, short: 5, long: 15, every: 4, sid: 'deep', breakSid: 'brk', on: false, phase: 'work', idx: 0, endAt: 0 },
     settings: {
-      theme: 'pixel', look: LOOK, ga: .42, dayStart: 5, goalMin: 240, timePicker: 'wheel', swMode: 'digital',
+      theme: 'pixel', look: LOOK, ga: .42, dayStart: 5, goalMin: 240, timePicker: 'wheel', lastPick: 9e5, swMode: 'digital',
       tab: 'today', timerMode: 'timer', planMode: 'todo', swipe: true, maxSessionH: 6,
       haptics: true, tapSounds: null, wheelClicks: true,
       sounds: { on: true, volume: .8, timer: 'chime', alarm: 'radar', pomo: 'marimba', vibrate: true, repeat: true },
@@ -133,7 +133,7 @@ function readSettings(v, d) {
   const base = {
     theme: o.look === LOOK ? pick(o.theme, THEMES.map(t => t.id), d.theme) : d.theme, look: LOOK, ga: num(o.ga, .12, .85, d.ga),
     dayStart: Math.round(num(o.dayStart, 0, 12, d.dayStart)), goalMin: num(o.goalMin, 0, 1440, d.goalMin),
-    timePicker: pick(o.timePicker, ['slider', 'wheel'], d.timePicker), swMode: pick(o.swMode, ['digital', 'analog'], d.swMode),
+    lastPick: num(o.lastPick, 0, 864e5 - 1000, d.lastPick), timePicker: pick(o.timePicker, ['slider', 'wheel'], d.timePicker), swMode: pick(o.swMode, ['digital', 'analog'], d.swMode),
     tab: pick(o.tab, TAB_IDS, d.tab), timerMode: pick(o.timerMode, ['timer', 'cycle', 'stopwatch'], d.timerMode), planMode: pick(o.planMode, ['todo', 'planner'], d.planMode),
     swipe: bool(o.swipe, d.swipe), maxSessionH: num(o.maxSessionH, 0, 24, d.maxSessionH),
     haptics: bool(o.haptics, d.haptics), tapSounds: bool(o.tapSounds, d.tapSounds), wheelClicks: bool(o.wheelClicks, d.wheelClicks),

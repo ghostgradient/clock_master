@@ -19,8 +19,8 @@ html[data-theme="pixel"]{
 html[data-theme="oled"]{
   --r-xl:22px; --r-lg:18px;
   --bg:#000; --text:#e9f1ec; --dim:#9aa9a0; --mute:#5f6d66;
-  --panel:rgba(12,14,16,.94); --panel-2:rgba(24,27,30,.92);
-  --line:rgba(255,255,255,.09); --line-hot:rgba(255,255,255,.2);
+  --panel:#000; --panel-2:#1a1d20;
+  --line:rgba(255,255,255,.18); --line-hot:rgba(255,255,255,.2);
   --accent:#35f08a; --accent-ink:#00150a; --gold:#ffd166; --dyellow:#c9a227;
   --timer:#ff9540; --danger:#ff5468; --info:#5b90d0;
   --btn:rgba(255,255,255,.07); --btn-hot:rgba(255,255,255,.13);
@@ -30,13 +30,13 @@ html[data-theme="oled"]{
   --blur:none; --sheen:transparent;
   --track:rgba(255,255,255,.08);
   --face:#0c0e10; --face-ink:#e9f1ec; --face-night:#000; --face-night-ink:#e9f1ec;
-  --scrim:rgba(0,0,0,.72); --sheet-bg:#0b0d0f;
+  --scrim:rgba(0,0,0,.72); --sheet-bg:#000;
   color-scheme:dark;
 }
 /* ── 2. Midnight Glass (dark) ────────────────────── */
 html[data-theme="midnight"]{
   --num-w:200;
-  --bg:#05060c; --text:#f5f7fc; --dim:#a9b0c4; --mute:#6d7488;
+  --bg:#05060c; --text:#f5f7fc; --dim:#c6ccda; --mute:#6d7488;
   --panel:rgba(32,34,48,var(--ga,.42)); --panel-2:rgba(52,55,74,calc(var(--ga,.42) + .16));
   --line:rgba(255,255,255,.15); --line-hot:rgba(255,255,255,.34);
   --accent:#30d158; --accent-ink:#00150a; --gold:#ffd60a; --dyellow:#ff9f0a;
@@ -56,7 +56,7 @@ html[data-theme="midnight"]{
 /* ── 3. Graphite Glass (dark, neutral) ───────────── */
 html[data-theme="graphite"]{
   --num-w:200;
-  --bg:#0c0e11; --text:#eef1f6; --dim:#a4acb9; --mute:#6b7380;
+  --bg:#0c0e11; --text:#eef1f6; --dim:#c8ced8; --mute:#6b7380;
   --panel:rgba(44,48,55,var(--ga,.42)); --panel-2:rgba(66,71,80,calc(var(--ga,.42) + .16));
   --line:rgba(255,255,255,.17); --line-hot:rgba(255,255,255,.35);
   --accent:#5fdfae; --accent-ink:#002014; --gold:#f0c34e; --dyellow:#d9a520;
@@ -76,7 +76,7 @@ html[data-theme="graphite"]{
 /* ── 4. Daylight Glass (light, vivid) ────────────── */
 html[data-theme="daylight"]{
   --num-w:200;
-  --bg:#e9edf5; --text:#0d0f14; --dim:#4c5261; --mute:#868c9b;
+  --bg:#e9edf5; --text:#0d0f14; --dim:#3c424f; --mute:#868c9b;
   --panel:rgba(255,255,255,var(--ga,.42)); --panel-2:rgba(255,255,255,calc(var(--ga,.42) + .24));
   --line:rgba(255,255,255,.75); --line-hot:rgba(255,255,255,.98);
   --accent:#28b44e; --accent-ink:#fff; --gold:#ff9f0a; --dyellow:#e08600;
@@ -89,14 +89,14 @@ html[data-theme="daylight"]{
   --sheen:rgba(255,255,255,.6);
   --track:rgba(20,24,40,.09);
   --face:#fff; --face-ink:#0d0f14; --face-night:#101218; --face-night-ink:#fff;
-  --scrim:rgba(20,24,40,.28); --sheet-bg:rgba(255,255,255,.84);
+  --scrim:rgba(20,24,40,.28); --sheet-bg:rgba(255,255,255,.93);
   --bl1:#ff9ec7; --bl2:#7ab8ff; --bl3:#ffd36e; --bl4:#8ef0bf; --bl5:#bba0ff; --blob-op:.85;
   color-scheme:light;
 }
 /* ── 5. Porcelain (light, warm) ──────────────────── */
 html[data-theme="porcelain"]{
   --num-w:200;
-  --bg:#f3ede5; --text:#1a1713; --dim:#5b5348; --mute:#948b7d;
+  --bg:#f3ede5; --text:#1a1713; --dim:#4b443a; --mute:#948b7d;
   --panel:rgba(255,253,249,var(--ga,.42)); --panel-2:rgba(255,253,249,calc(var(--ga,.42) + .26));
   --line:rgba(255,255,255,.8); --line-hot:rgba(255,255,255,1);
   --accent:#1f9d5b; --accent-ink:#fff; --gold:#c8860a; --dyellow:#a97505;
@@ -109,7 +109,7 @@ html[data-theme="porcelain"]{
   --sheen:rgba(255,255,255,.62);
   --track:rgba(70,56,38,.09);
   --face:#fffdf9; --face-ink:#1a1713; --face-night:#2a241d; --face-night-ink:#fffdf9;
-  --scrim:rgba(60,48,32,.26); --sheet-bg:rgba(255,253,249,.86);
+  --scrim:rgba(60,48,32,.26); --sheet-bg:rgba(255,253,249,.94);
   --bl1:#ffcfae; --bl2:#ffe8b0; --bl3:#cfe3c2; --bl4:#ffc7cf; --bl5:#cfe0ff; --blob-op:.8;
   color-scheme:light;
 }

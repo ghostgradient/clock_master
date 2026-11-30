@@ -10,7 +10,7 @@ import { keepAwake } from '../services/system.js';
 import { onAct } from './actions.js';
 import { btn } from './components.js';
 
-let open = false;
+let open = false, opener = null;
 export const focusOpen = () => open;
 export function drawFocus() {
   if (!open) return;
@@ -23,11 +23,13 @@ export function drawFocus() {
 }
 export function openFocus() {
   open = true;
+  opener = document.activeElement;
   $('#focus').classList.add('on');
   $('#focus').inert = false;
   $('#shell').inert = true;
   keepAwake(true);
   drawFocus();
+  $('#focus button')?.focus({ preventScroll: true });
 }
 export function closeFocus() {
   open = false;
@@ -35,6 +37,7 @@ export function closeFocus() {
   $('#focus').inert = true;
   $('#shell').inert = false;
   keepAwake(false);
+  if (opener?.isConnected) opener.focus?.({ preventScroll: true });
 }
 const endCycle = s => s.pomo.on ? { ...s, pomo: { ...s.pomo, on: false } } : s;
 export function initFocus() { subscribe(drawFocus); }

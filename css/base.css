@@ -21,7 +21,7 @@ h2{font-size:19px;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
 small{font-size:12.5px;color:var(--dim)}
 .num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .dim{color:var(--dim)}.mute{color:var(--mute)}.small{font-size:13px}.wide{width:100%;text-align:center}
-html[data-theme=oled]{--mute:#7f8f87}html[data-theme=midnight],html[data-theme=graphite]{--mute:#8d95a8}html[data-theme=daylight]{--mute:#686e7d}html[data-theme=porcelain]{--mute:#766d60}
+html[data-theme=oled]{--mute:#8b9a92}html[data-theme=midnight],html[data-theme=graphite]{--mute:#b4bbca}html[data-theme=daylight]{--mute:#4a505d}html[data-theme=porcelain]{--mute:#5a5246}
 .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .grow{flex:1;min-width:0}
 .ic{width:20px;height:20px;flex:none;display:block;pointer-events:none}
@@ -85,6 +85,5 @@ main{flex:1;position:relative;overflow:hidden}
 @media (hover:hover){.btn:hover:not(:disabled),.ibtn:hover{background:var(--btn-hot)}.tab:hover{color:var(--text)}}
 button:active:not(:disabled):not(#scrim):not(.subj-main):not(.live-main):not(.alarm-main):not(.bar){scale:.95}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.panel{background:color-mix(in srgb,var(--bg) 92%,var(--text))}}
-@media (prefers-reduced-transparency:reduce){.panel,.sheet{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--bg) 94%,var(--text))}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}

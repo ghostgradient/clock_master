@@ -19,23 +19,24 @@ import { mountStopwatch, renderStopwatch } from './stopwatch.js';
 const RING = 175.9, CYCLE_RING = 2 * Math.PI * 64, COARSE = 5;
 const RULER_MARKS = [[0, '0'], [5, '5m'], [10, '10m'], [15, '15m'], [60, '1h'], [120, '2h'], [180, '3h']];
 const mounted = new WeakSet();
-let pick = 15 * MIN, draft = { label: '', sid: '', sound: '' }, wheel = null, rulerHaptic = null;
+let pick = null, draft = { label: '', sid: '', sound: '' }, wheel = null, rulerHaptic = null;
 
 /* ── pickers ── */
 function ruler() {
   const f = msToFrac(pick) * 100;
-  return html`<div class="ruler" id="ruler" role="slider" tabindex="0" aria-label="Duration" aria-valuemin="0" aria-valuemax="180" aria-valuenow="${Math.round(pick / MIN)}" aria-valuetext="${durLabel(pick)}"><div class="track"><div class="fill" style="width:${f.toFixed(2)}%"></div></div><div class="knob" style="left:${f.toFixed(2)}%"></div><div class="marks">${RULER_MARKS.map(([m, t]) => html`<span style="left:${(msToFrac(m * MIN) * 100).toFixed(2)}%">${t}</span>`)}</div></div>
-    <div class="row center nudge">${[-5, -1, 1, 5].map(n => btn('pick-nudge', `${n > 0 ? '+' : '−'}${Math.abs(n)}m`, { cls: 'sm', data: { min: n }, aria: `${n > 0 ? 'Add' : 'Remove'} ${Math.abs(n)} minutes` }))}</div>`;
+  return html`<div class="ruler" id="ruler" role="slider" tabindex="0" aria-label="Duration" aria-valuemin="0" aria-valuemax="180" aria-valuenow="${Math.min(180, Math.round(pick / MIN))}" aria-valuetext="${durLabel(pick)}"><div class="track"><div class="fill" style="width:${f.toFixed(2)}%"></div></div><div class="knob" style="left:${f.toFixed(2)}%"></div><div class="marks">${RULER_MARKS.map(([m, t]) => html`<span style="left:${(msToFrac(m * MIN) * 100).toFixed(2)}%">${t}</span>`)}</div></div>
+    <div class="row center nudge" data-noswipe>${[-5, -1, 1, 5].map(n => btn('pick-nudge', `${n > 0 ? '+' : '−'}${Math.abs(n)}m`, { cls: 'sm', data: { min: n }, aria: `${n > 0 ? 'Add' : 'Remove'} ${Math.abs(n)} minutes` }))}</div>`;
 }
-const COLUMNS = [{ id: 'h', size: 24, unit: 'hours', name: 'Hours' }, { id: 'm', size: 60, unit: 'min', name: 'Minutes' }, { id: 's', size: 60, unit: 'sec', name: 'Seconds' }];
+const COLUMNS = [{ id: 'h', size: 24, unit: 'hours', one: 'hour', name: 'Hours' }, { id: 'm', size: 60, unit: 'min', name: 'Minutes' }, { id: 's', size: 60, unit: 'sec', name: 'Seconds' }];
 const wheelParts = ms => ({ h: Math.floor(ms / HOUR), m: Math.floor(ms % HOUR / MIN), s: Math.floor(ms % MIN / SEC) });
 function showPick(el) {
   const out = $('#pickOut', el), f = `${(msToFrac(pick) * 100).toFixed(2)}%`;
   out.textContent = mmss(pick);
+  $('[data-act=timer-start]', el).disabled = pick < SEC;
   const r = $('#ruler', el);
   if (!r) return;
   $('.fill', r).style.width = $('.knob', r).style.left = f;
-  r.setAttribute('aria-valuenow', Math.round(pick / MIN));
+  r.setAttribute('aria-valuenow', Math.min(180, Math.round(pick / MIN)));
   r.setAttribute('aria-valuetext', durLabel(pick));
 }
 /* A click per minute, then every five minutes on the tighter second half */
@@ -83,7 +84,7 @@ function renderTimers(s, now) {
   const sound = draft.sound || s.settings.sounds.timer, sid = subjectOf(s, draft.sid)?.archived === false ? draft.sid : '';
   return html`<div class="grid two"><section class="panel">${head('New timer', seg('set', [['wheel', 'Wheel'], ['slider', 'Slider']], s.settings.timePicker, { data: { path: 'settings.timePicker' }, label: 'Picker style' }))}
       <div class="readout num" id="pickOut">${mmss(pick)}</div>${s.settings.timePicker === 'wheel' ? wheelMarkup(COLUMNS, wheelParts(pick)) : ruler()}
-      <div class="timer-go">${btn('pick-clear', 'Clear', { cls: 'round' })}${btn('timer-start', 'Start', { cls: 'round go2', buzz: 'medium' })}</div>
+      <div class="timer-go">${btn('pick-clear', 'Clear', { cls: 'round' })}${btn('timer-start', 'Start', { cls: 'round go2', buzz: 'medium', disabled: pick < SEC })}</div>
       <input class="inp" id="timerLabel" data-input="timer-label" value="${draft.label}" maxlength="60" placeholder="Label (optional)" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Timer label">
       <h3 class="list-h">Track time to</h3>${subjectChips(s, 'timer-sid', sid, { none: 'Don’t track' })}
       <h3 class="list-h">Sound</h3>${btn('timer-sound', soundName(sound), { ic: 'music', cls: 'sm' })}
@@ -105,6 +106,7 @@ export const timerView = {
   needsTick: s => s.settings.timerMode !== 'stopwatch' && (s.pomo.on || s.timers.some(t => t.state === 'run')),
   render(s, now) {
     const mode = s.settings.timerMode;
+    pick ??= s.settings.lastPick;
     return html`<div class="view-seg">${seg('set', [['timer', 'Timers'], ['cycle', 'Cycle'], ['stopwatch', 'Stopwatch']], mode, { data: { path: 'settings.timerMode' }, label: 'Timer section' })}</div><div data-key="timer-${mode}-${s.settings.timePicker}">${SECTIONS[mode](s, now)}</div>`;
   },
   mount(el, s) {
@@ -128,7 +130,11 @@ onInput({ 'timer-label': value => { draft = { ...draft, label: value }; } });
 onAct({
   'pick-nudge': ({ min }) => { pick = clamp(pick + Number(min) * MIN, 0, Math.max(MAX_PICK, pick)); renderView(); },
   'pick-clear': () => { pick = 0; draft = { label: '', sid: '', sound: '' }; wheel?.set(wheelParts(0)); renderView(); },
-  'timer-start': () => begin({ dur: pick, label: draft.label.trim(), sid: draft.sid }),
+  'timer-start': () => {
+    if (getState().settings.timePicker === 'wheel') wheel?.finish();
+    update(s => s.settings.lastPick === pick ? s : { ...s, settings: { ...s.settings, lastPick: pick } });
+    begin({ dur: pick, label: draft.label.trim(), sid: draft.sid });
+  },
   'timer-preset': ({ dur }) => begin({ dur: Number(dur), label: '', sid: draft.sid }),
   'timer-recent': ({ dur, label }) => begin({ dur: Number(dur), label, sid: '' }),
   'timer-sid': ({ sid }) => { draft = { ...draft, sid }; renderView(); },

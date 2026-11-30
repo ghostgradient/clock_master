@@ -17,7 +17,7 @@ function subjectRow(s, x, ms) {
   const on = s.running?.sid === x.id, goal = x.goal * MIN;
   return html`<div class="subj ${on ? 'on' : ''}" data-key="${x.id}" style="--c:${x.color}">
     <button type="button" class="subj-main" data-act="toggle-subject" data-sid="${x.id}" data-buzz="medium" aria-pressed="${on ? 'true' : 'false'}" aria-label="${on ? 'Pause' : 'Start'} ${x.name}">
-      <span class="play ${luminance(x.color) > .6 ? 'light' : ''}">${icon(on ? 'pause' : 'play')}</span>
+      <span class="play ${luminance(x.color) > .5 ? 'light' : ''}">${icon(on ? 'pause' : 'play')}</span>
       <span class="meta"><span class="nm">${x.name}</span>${goal ? html`<span class="prog"><i style="width:${clamp(ms / goal * 100, 0, 100).toFixed(1)}%"></i></span>` : html`<span class="tag">${KIND_TAG[x.kind] || 'no goal'}</span>`}</span>
       <span class="tm num">${hms(ms)}${goal ? html`<small>of ${hm(goal)}</small>` : ''}</span></button>
     <button type="button" class="dots" data-act="subject-edit" data-sid="${x.id}" aria-label="Edit ${x.name}">${icon('dots')}</button></div>`;

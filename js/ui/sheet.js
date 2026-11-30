@@ -6,7 +6,7 @@ import { getState, subscribe } from '../services/store.js';
 import { onAct } from './actions.js';
 import { iconBtn } from './components.js';
 
-const CLOSE_MS = 260, DRAG_CLOSE = 90, DRAG_FLICK = .6;
+const CLOSE_MS = 420, KEYBOARD_MIN = 80, DRAG_CLOSE = 90, DRAG_FLICK = .6;
 let current = null, opener = null, clearTimer = 0;
 export const sheetOpen = () => !!current;
 
@@ -25,6 +25,7 @@ export function openSheet({ title, view, onClose }) {
   $('#sheetBody').scrollTop = 0;
   document.documentElement.classList.add('sheet-on');
   $('#shell').inert = true;
+  $('#scrim').inert = false;
   $('#sheet').style.transform = '';
   $('#sheet').focus({ preventScroll: true });
 }
@@ -35,6 +36,7 @@ export function closeSheet() {
   current = null;
   document.documentElement.classList.remove('sheet-on');
   $('#shell').inert = false;
+  $('#scrim').inert = true;
   $('#sheet').style.transform = '';
   clearTimer = setTimeout(() => $('#sheetBody').replaceChildren(), CLOSE_MS);
   if (opener?.isConnected) opener.focus?.({ preventScroll: true });
@@ -72,7 +74,16 @@ function initDrag() {
   grip.addEventListener('pointerup', end);
   grip.addEventListener('pointercancel', end);
 }
+/* Keeps the sheet above the on-screen keyboard, which covers the page without resizing it */
+function watchKeyboard() {
+  const v = window.visualViewport;
+  if (!v) return;
+  const fit = () => { const hidden = v.scale > 1.01 ? 0 : $('#shell').clientHeight - v.height - v.offsetTop; document.documentElement.style.setProperty('--kb', `${hidden > KEYBOARD_MIN ? Math.round(hidden) : 0}px`); };
+  v.addEventListener('resize', fit);
+  v.addEventListener('scroll', fit);
+}
 export function initSheet() {
+  watchKeyboard();
   subscribe(drawSheet);
   $('#sheet').classList.toggle('still', reducedMotion());
   initDrag();

@@ -754,6 +754,109 @@ test('a module that cannot load shows a message with Reload instead of a blank p
   assert.match(await page.locator('#splash').innerText(), /Your data is safe/);
   await context.close();
 });
+test('an alert blocks everything behind it, then gives focus back', async () => {
+  const { page, context } = await open(CHROME, { state: { timers: [{ id: 't', label: 'Tea', dur: 6e4, state: 'run', endAt: Date.now() + 2500, remain: 6e4 }], settings: { hintSwipe: 1 } } });
+  await page.focus('#setBtn');
+  await page.waitForSelector('#ring.on');
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#shell').inert, document.querySelector('#scrim').inert, document.querySelector('#ring').getAttribute('aria-modal')]), [true, true, 'true']);
+  await page.locator('#ring .btn.pri').click(); await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#shell').inert, document.activeElement.id]), [false, 'setBtn']);
+  await context.close();
+});
+test('focus mode takes the keyboard and returns it', async () => {
+  const { page, context } = await open(IPAD, { state: { settings: { hintSwipe: 1 } } });
+  await page.focus('#focusBtn'); await page.keyboard.press('Enter'); await page.waitForTimeout(350);
+  assert.ok(await page.evaluate(() => document.querySelector('#focus').contains(document.activeElement)));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(350);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'focusBtn');
+  await context.close();
+});
+test('a closing sheet keeps its content until it has slid away', async () => {
+  const { page, context } = await open(PHONE, { state: { settings: { hintSwipe: 1 } } });
+  await page.click('#setBtn'); await page.waitForTimeout(600);
+  await page.locator('#sheet [data-act=sheet-close]').click();
+  const early = await page.evaluate(() => new Promise(done => setTimeout(() => done(document.querySelector('#sheetBody').childElementCount), 320)));
+  assert.ok(early > 0);
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => document.querySelector('#sheetBody').childElementCount), 0);
+  await context.close();
+});
+test('the timer remembers the last duration, blocks zero, and two fingers turn two columns', async () => {
+  const { page, context, stored } = await open(IPAD, { state: { settings: { tab: 'timer', timerMode: 'timer', hintSwipe: 1 } } });
+  await spin(page, 'm', 5);
+  await page.click('[data-act=timer-start]');
+  const { lastPick } = (await stored()).settings;
+  assert.equal(lastPick, 20 * 6e4);
+  await page.reload(); await page.waitForSelector('#pickOut');
+  assert.equal(await page.locator('#pickOut').innerText(), '20:00');
+  await page.click('[data-act=pick-clear]'); await page.waitForTimeout(700);
+  assert.equal(await page.locator('[data-act=timer-start]').isDisabled(), true);
+  const values = await page.evaluate(async () => {
+    const root = document.querySelector('#wheel'); root.setPointerCapture = () => { };
+    const at = unit => { const b = document.querySelector(`.wcol[data-unit=${unit}]`).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const fire = (type, id, [x, y]) => root.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+    const h = at('h'), m = at('m');
+    fire('pointerdown', 11, h); fire('pointerdown', 12, m);
+    for (let i = 1; i <= 6; i++) { fire('pointermove', 11, [h[0], h[1] - i * 8]); fire('pointermove', 12, [m[0], m[1] - i * 8]); await new Promise(r => setTimeout(r, 40)); }
+    await new Promise(r => setTimeout(r, 150));
+    fire('pointerup', 11, [h[0], h[1] - 48]); fire('pointerup', 12, [m[0], m[1] - 48]);
+    await new Promise(r => setTimeout(r, 900));
+    return ['h', 'm'].map(u => { const e = document.querySelector(`.wcol[data-unit=${u}]`); return [e.getAttribute('aria-valuenow'), e.getAttribute('aria-valuetext')]; });
+  });
+  assert.deepEqual(values, [['1', '1 hour'], ['1', '1 min']]);
+  await context.close();
+});
+test('touch targets are at least 44 points, and messages never cover the header', async () => {
+  const { page, context } = await open(PHONE, { state: { alarms: [{ id: 'a', time: '07:00', days: [], on: true, since: Date.now() }], settings: { tab: 'clock', hintSwipe: 1 } } });
+  const small = await page.evaluate(() => [...document.querySelectorAll('.view.active .dots,.view.active .sw-hit,.view.active .chip')].map(e => e.getBoundingClientRect()).filter(b => b.width < 44 || b.height < 44).length);
+  assert.equal(small, 0);
+  await page.locator('[data-act=city-del]').first().click(); await page.waitForTimeout(500);
+  const boxes = await page.evaluate(() => ['#toast', '[data-act=city-add]', '.topbar', '.tabbar'].map(q => document.querySelector(q).getBoundingClientRect()).map(b => [b.top, b.bottom]));
+  const [toast, ...others] = boxes;
+  for (const o of others) assert.ok(toast[1] <= o[0] || toast[0] >= o[1], JSON.stringify(boxes));
+  await context.close();
+});
+test('oled panels are true black, and reduced transparency removes every blur', async () => {
+  const { page, context } = await open(CHROME, { state: { settings: { theme: 'oled', look: 3, hintSwipe: 1 } } });
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.panel')).backgroundColor), 'rgb(0, 0, 0)');
+  const client = await page.context().newCDPSession(page);
+  await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'midnight'; });
+  assert.deepEqual(await page.evaluate(() => ['.panel', '#sheet', '#ring'].map(q => getComputedStyle(document.querySelector(q)).backdropFilter)), ['none', 'none', 'none']);
+  await context.close();
+});
+test('a recorded session can be edited and the edit undone', async () => {
+  const now = new Date(), at = (h, m = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, h, m).getTime();
+  const { page, context, stored, errors } = await open(IPAD, { state: { sessions: [{ id: 's', sid: 'deep', start: at(9), end: at(10) }], settings: { dayStart: 0, tab: 'plan', planMode: 'planner', hintSwipe: 1 } } });
+  await page.click('[data-act=plan-nav][data-dir="-1"]'); await page.waitForTimeout(250);
+  await page.click('[data-act=sess-edit]'); await page.waitForTimeout(500);
+  await page.fill('#sTo', '10:30'); await page.locator('#sTo').dispatchEvent('change'); await page.click('[data-act=sess-sid][data-sid=reading]'); await page.waitForTimeout(150);
+  await page.click('[data-act=sess-save]'); await page.waitForTimeout(500);
+  assert.deepEqual((await stored()).sessions.map(x => [x.sid, x.end]), [['reading', at(10, 30)]]);
+  await page.click('[data-act=toast-run]');
+  assert.deepEqual((await stored()).sessions.map(x => [x.sid, x.end]), [['deep', at(10)]]);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+test('a copy is made each day without Telegram details, can be restored, and is erased with everything else', async () => {
+  const now = Date.now(), { page, context, stored } = await open(CHROME, { state: { sessions: [{ id: 's', sid: 'deep', start: now - 2 * H, end: now - H }], settings: { hintSwipe: 1, tg: { token: `12345678:${'A'.repeat(35)}`, chat: '42', auto: false } } } });
+  const copies = () => page.evaluate(async () => (await (await import('/js/services/backups.js')).listCopies()).map(c => [c.reason, c.text]));
+  await page.click('#setBtn'); await page.waitForTimeout(500);
+  await page.click('[data-act=copies-open]'); await page.waitForSelector('[data-act=copy-restore]');
+  const [[reason, text]] = await copies();
+  assert.equal(reason, 'daily');
+  assert.ok(!text.includes('AAAAA') && !text.includes('"42"'));
+  await page.evaluate(async () => { const s = await import('/js/services/store.js'); s.update(x => ({ ...x, sessions: [] })); });
+  await page.click('[data-act=copy-restore]'); await page.waitForTimeout(400);
+  await page.click('[data-act=confirm-yes]'); await page.waitForTimeout(700);
+  const after = await stored();
+  assert.deepEqual([after.sessions.length, after.settings.tg.chat], [1, '42']);
+  await page.click('#setBtn'); await page.waitForTimeout(500);
+  await page.click('[data-act=erase]'); await page.waitForTimeout(400);
+  await page.click('[data-act=confirm-yes]'); await page.waitForTimeout(1500);
+  assert.equal((await copies()).length, 0);
+  await context.close();
+});
 test('works offline after the first visit', async () => {
   const { page, context } = await open(CHROME, { sw: true });
   await page.evaluate(() => navigator.serviceWorker.ready);

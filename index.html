@@ -39,10 +39,10 @@
   <div id="live" class="live" inert></div>
   <nav class="tabbar" aria-label="Sections"><i class="dock-edge" aria-hidden="true"></i><span class="tab-ind" id="tabInd" aria-hidden="true"></span><div id="tabs"></div></nav>
 </div>
-<button type="button" id="scrim" data-act="sheet-close" data-no-haptic tabindex="-1" aria-label="Close"></button>
+<button type="button" id="scrim" data-act="sheet-close" data-no-haptic tabindex="-1" aria-label="Close" inert></button>
 <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1"><div id="grabber" aria-hidden="true"></div><div id="sheetBody"></div></div>
-<div id="focus" class="focus" inert aria-label="Focus mode"></div>
-<div id="ring" class="ring" role="alertdialog" aria-label="Alert" inert></div>
+<div id="focus" class="focus" role="dialog" aria-modal="true" inert aria-label="Focus mode"></div>
+<div id="ring" class="ring" role="alertdialog" aria-modal="true" aria-label="Alert" inert></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="tip" class="tip" aria-hidden="true"></div>
 </body>

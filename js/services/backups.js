@@ -12,4 +12,10 @@ export async function keepCopy(reason, text, at, keep = KEEP) {
   for (const { id } of old) await db.run('readwrite', store => store.delete(id));
   return copy;
 }
+const DAYS = 7;
+/* One copy per day, replaced as the day goes on; the last seven days are kept */
+export async function keepDaily(key, text, at) {
+  await db.run('readwrite', store => store.put({ id: `daily-${key}`, reason: 'daily', text, at }));
+  for (const { id } of (await listCopies()).filter(c => c.reason === 'daily').slice(DAYS)) await db.run('readwrite', store => store.delete(id));
+}
 export const eraseCopies = () => db.erase();

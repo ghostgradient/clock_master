@@ -1,5 +1,5 @@
 /* To-dos, countdowns, manual sessions and demo data. */
-import { DAY, HOUR, MIN, daysBetween, hm, shiftKey, startOf, timeInDay } from '../lib/time.js';
+import { DAY, HOUR, MIN, clockHM, daysBetween, keyOf, hm, shiftKey, startOf, timeInDay } from '../lib/time.js';
 import { activeSubjects, todayKey } from './sessions.js';
 import { uid } from './state.js';
 
@@ -28,6 +28,20 @@ export function addManualSession(s, { key, sid, from, to }, now) {
   if (end - start > MAX_MANUAL) return { state: s, error: 'Sessions are capped at 16 hours' };
   const overlap = s.sessions.some(x => x.start < end && x.end > start) || (!!s.running && s.running.start < end);
   return { state: { ...s, sessions: [...s.sessions, { id: uid(), sid, start, end }] }, message: overlap ? 'Added. It overlaps another session' : `Added ${hm(end - start)}` };
+}
+
+/* Changes a recorded session. A time left as it was keeps its exact seconds. */
+export function editSession(s, id, { sid, from, to }, now) {
+  const old = s.sessions.find(x => x.id === id);
+  if (!old) return { state: s, error: 'That session no longer exists' };
+  if (!sid || !from || !to) return { state: s, error: 'Choose a subject and both times' };
+  const key = keyOf(old.start, s.settings.dayStart), at = hhmm => timeInDay(key, hhmm, s.settings.dayStart);
+  const start = from === clockHM(old.start) ? old.start : at(from);
+  const sameEnd = to === clockHM(old.end) && old.end > start, rawEnd = at(to), end = sameEnd ? old.end : rawEnd <= start ? rawEnd + DAY : rawEnd;
+  if (end > now) return { state: s, error: 'That session ends in the future' };
+  if (end - start > Math.max(MAX_MANUAL, old.end - old.start)) return { state: s, error: 'Sessions are capped at 16 hours' };
+  const overlap = s.sessions.some(x => x.id !== id && x.start < end && x.end > start) || (!!s.running && s.running.start < end);
+  return { old, state: { ...s, sessions: s.sessions.map(x => x.id === id ? { ...x, sid, start, end } : x) }, message: overlap ? 'Saved. It overlaps another session' : `Saved, ${hm(end - start)}` };
 }
 
 export function withDemo(s, now) {

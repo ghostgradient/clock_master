@@ -44,7 +44,7 @@ export function renderChrome() {
   el.classList.toggle('on', !!live);
   el.inert = !live;
   document.documentElement.classList.toggle('has-live', !!live);
-  if (live) morph(el, html`<button type="button" class="live-main" data-act="go" data-tab="${live.tab}" data-mode="${live.mode || ''}" aria-label="${live.name}, open"><i class="live-dot" style="background:${live.color}"></i><span class="cut">${live.name}</span><b class="num">${live.time}</b></button>${live.stop ? html`<button type="button" class="live-stop" data-act="${live.stop}" data-buzz="medium" aria-label="Stop" style="background:${live.color};color:${luminance(live.color) > .6 ? '#111' : '#fff'}">${icon('pause')}</button>` : ''}`);
+  if (live) morph(el, html`<button type="button" class="live-main" data-act="go" data-tab="${live.tab}" data-mode="${live.mode || ''}" aria-label="${live.name}, open"><i class="live-dot" style="background:${live.color}"></i><span class="cut">${live.name}</span><b class="num">${live.time}</b></button>${live.stop ? html`<button type="button" class="live-stop" data-act="${live.stop}" data-buzz="medium" aria-label="Stop" style="background:${live.color};color:${luminance(live.color) > .5 ? '#111' : '#fff'}">${icon('pause')}</button>` : ''}`);
 }
 /* One transform holds both position and size: as separate properties, scale also scales the offset */
 export function placeLens(x, y) { const { style } = $('#tabInd'); style.setProperty('--x', `${x}px`); style.setProperty('--y', `${y}px`); }
@@ -63,7 +63,7 @@ export function showTab(id, { animate = true } = {}) {
   if (getState().settings.tab !== current) update(s => ({ ...s, settings: { ...s.settings, tab: current } }));
   renderView();
   if (!changed) { viewEl(current).scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); return; }
-  if (animate && !reducedMotion()) viewEl(current).animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
+  if (animate && !reducedMotion()) viewEl(current).animate([{ opacity: .6, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
 }
 export function refresh() { renderChrome(); renderView(); }
 export function initShell(map) {
