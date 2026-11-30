@@ -620,6 +620,38 @@ test('telegram: a failed photo never causes a second text, and the token goes no
   assert.deepEqual(others, []);
   await context.close();
 });
+/* iOS makes the page of a Home Screen app shorter than the screen by the status bar. The transform and height on <html>
+   stand in for that short page; 100vh is still the whole screen. Browsers here cannot emulate display-mode, so its rule is switched on. */
+const shortPage = async (page, inset, gap) => {
+  await page.route('**/css/base.css', async route => {
+    const response = await route.fetch(), body = await response.text();
+    assert.ok(body.includes('(display-mode:standalone)'));
+    await route.fulfill({ response, body: body.replaceAll('(display-mode:standalone)', 'all') });
+  });
+  await page.reload();
+  await page.waitForSelector('.view.active .wrap');
+  await page.addStyleTag({ content: `:root{--top:${inset}px!important}html{transform:translateZ(0);height:calc(100vh - ${gap}px)!important}` });
+  await page.waitForTimeout(150);
+};
+for (const device of [PHONE, CHROME, DEVICES[3]]) test(`home screen app: every full-screen layer reaches the bottom of the screen (${device.name})`, async () => {
+  const { page, context } = await open(device), { height } = device.viewport;
+  const bottom = sel => page.evaluate(s => Math.round(document.querySelector(s).getBoundingClientRect().bottom), sel);
+  await shortPage(page, 48, 48);
+  for (const sel of ['#shell', '.bg', '#scrim', '#focus', '#ring', 'main', '.view.active']) assert.equal(await bottom(sel), height, sel);
+  assert.equal(await bottom('.tabbar'), height - 10);
+  await page.click('#setBtn'); await page.waitForTimeout(600);
+  const sheet = await page.locator('#sheet').boundingBox();
+  if (device !== DEVICES[3]) assert.equal(Math.round(sheet.y + sheet.height), height);
+  else assert.ok(Math.abs(sheet.y + sheet.height / 2 - height / 2) <= 1, 'sheet is centred on the screen');
+  assert.ok(sheet.y >= 48);
+  await context.close();
+});
+test('home screen app: without a status bar inset the page never grows past its own height', async () => {
+  const { page, context } = await open(CHROME);
+  await shortPage(page, 0, 62);
+  assert.equal(await page.evaluate(() => Math.round(document.querySelector('#shell').getBoundingClientRect().bottom)), CHROME.viewport.height - 62);
+  await context.close();
+});
 test('works offline after the first visit', async () => {
   const { page, context } = await open(CHROME, { sw: true });
   await page.evaluate(() => navigator.serviceWorker.ready);
