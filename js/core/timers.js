@@ -52,12 +52,12 @@ export function timerAction(s, id, action, now) {
 /* Finishes every due timer at its real end time, even if the app was suspended past it. */
 export function finishTimers(s, now) {
   const done = s.timers.filter(t => t.state === 'run' && now >= t.endAt);
-  if (!done.length) return { state: s, done };
+  if (!done.length) return { state: s, done, late: [] };
   const ids = new Set(done.map(t => t.id));
   const ends = s.running && !s.pomo.on && !othersTrack(s, s.running.sid, ids) ? done.filter(t => t.sid === s.running.sid && t.endAt > s.running.start).map(t => t.endAt) : [];
   const base = ends.length ? stopRunning(s, Math.max(...ends)) : s;
   return {
-    done,
+    done, late: done.filter(t => now - t.endAt > ALARM_GRACE),
     state: { ...base, timers: base.timers.map(t => ids.has(t.id) ? { ...t, state: 'done', remain: 0 } : t), timerLog: [...base.timerLog, ...done.map(t => ({ t: t.endAt, dur: t.dur, label: t.label }))].slice(-500) }
   };
 }
@@ -127,13 +127,23 @@ export function dueAlarms(saved, now) {
     if (a.snooze) return now >= a.snooze;
     return lastOccurrence(a, now) > a.since;
   });
-  if (!due.length) return { state: s, ring: [] };
+  if (!due.length) return { state: s, ring: [], missed: [] };
   const ids = new Set(due.map(a => a.id));
-  const ring = due.filter(a => now - (a.snooze || lastOccurrence(a, now)) <= ALARM_GRACE);
-  return { ring, state: { ...s, alarms: s.alarms.map(a => ids.has(a.id) ? { ...a, since: now, snooze: 0, on: a.days.length > 0 } : a) } };
+  const when = a => a.snooze || lastOccurrence(a, now), ring = due.filter(a => now - when(a) <= ALARM_GRACE), rings = new Set(ring.map(a => a.id));
+  const missed = due.filter(a => !rings.has(a.id)).map(a => ({ at: when(a), label: a.label || 'Alarm' }));
+  return { ring, missed, state: { ...s, alarms: s.alarms.map(a => ids.has(a.id) ? { ...a, since: now, snooze: 0, on: a.days.length > 0, rang: rings.has(a.id) ? now : 0 } : a) } };
 }
-export const snoozeAlarm = (s, id, now) => ({ ...s, alarms: s.alarms.map(a => a.id === id ? { ...a, on: true, snooze: now + SNOOZE } : a) });
-export const setAlarmOn = (s, id, on, now) => ({ ...s, alarms: s.alarms.map(a => a.id === id ? { ...a, on, snooze: 0, since: now } : a) });
+/* `rang` marks an alarm that rings and has not been answered, so a reload cannot silence it */
+export const forgetRing = (s, id) => ({ ...s, alarms: s.alarms.map(a => a.id === id && a.rang ? { ...a, rang: 0 } : a) });
+export function openRings(s, now) {
+  const open = s.alarms.filter(a => a.rang), old = open.filter(a => now - a.rang > ALARM_GRACE), ids = new Set(old.map(a => a.id));
+  return {
+    alarms: open.filter(a => !ids.has(a.id)), timers: s.timers.filter(t => t.state === 'done' && now - t.endAt <= ALARM_GRACE),
+    missed: old.map(a => ({ at: a.rang, label: a.label || 'Alarm' })), state: old.length ? { ...s, alarms: s.alarms.map(a => ids.has(a.id) ? { ...a, rang: 0 } : a) } : s
+  };
+}
+export const snoozeAlarm = (s, id, now) => ({ ...s, alarms: s.alarms.map(a => a.id === id ? { ...a, on: true, snooze: now + SNOOZE, rang: 0 } : a) });
+export const setAlarmOn = (s, id, on, now) => ({ ...s, alarms: s.alarms.map(a => a.id === id ? { ...a, on, snooze: 0, since: now, rang: 0 } : a) });
 /* First load after upgrading from v1: alarms have no `since`, so start counting from now. */
 export const armAlarms = (s, now) => s.alarms.some(a => !a.since) ? { ...s, alarms: s.alarms.map(a => a.since ? a : { ...a, since: now }) } : s;
 export const nextAlarmIn = (a, now) => {

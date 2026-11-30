@@ -101,7 +101,7 @@ const readTimer = v => {
 };
 const readAlarm = v => {
   const o = obj(v), id = match(o.id, ID, null), time = match(o.time, CLOCK, null);
-  return id && time && { id, time, label: str(o.label, 60), days: [...new Set((Array.isArray(o.days) ? o.days : []).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))], on: bool(o.on, false), snooze: num(o.snooze, 0, TIME_MAX, 0), sound: match(o.sound, SOUND, ''), since: num(o.since, 0, TIME_MAX, 0) };
+  return id && time && { id, time, label: str(o.label, 60), days: [...new Set((Array.isArray(o.days) ? o.days : []).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))], on: bool(o.on, false), snooze: num(o.snooze, 0, TIME_MAX, 0), sound: match(o.sound, SOUND, ''), since: num(o.since, 0, TIME_MAX, 0), rang: num(o.rang, 0, TIME_MAX, 0) };
 };
 const readZone = v => {
   if (typeof v !== 'string' || !/^[\w+\-/]{1,60}$/.test(v)) return null;

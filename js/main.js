@@ -1,7 +1,7 @@
 import { $, getIn, setIn } from './lib/dom.js';
-import { DAY, clamp, durLabel } from './lib/time.js';
+import { DAY, clamp, clockHM, durLabel, fmtKey, keyOf } from './lib/time.js';
 import { nameOf, noteTime, stopForgotten } from './core/sessions.js';
-import { advanceCycle, armAlarms, dueAlarms, finishTimers, snoozeAlarm, swAction, timerAction } from './core/timers.js';
+import { advanceCycle, armAlarms, dueAlarms, finishTimers, forgetRing, openRings, snoozeAlarm, swAction, timerAction } from './core/timers.js';
 import { flush, getState, keepSaving, load, setSaveHandlers, subscribe, sync, update, watchOtherTabs } from './services/store.js';
 import { initHaptics } from './services/haptics.js';
 import { BUSY, inOneWindow } from './services/oneWindow.js';
@@ -51,7 +51,22 @@ function ringTimer(t) {
   ring({ key: `timer:${t.id}`, alive: s => s.timers.some(x => x.id === t.id && x.state === 'done'), icon: 'timer', title: t.label || 'Timer', big: durLabel(t.dur), body: `${t.label || durLabel(t.dur)} finished`, sound: t.sound || getState().settings.sounds.timer, actions: [{ label: 'Stop', cls: 'pri', run: () => update(s => timerAction(s, t.id, 'cancel', Date.now())) }, { label: 'Repeat', run: () => update(s => timerAction(s, t.id, 'repeat', Date.now())) }] });
 }
 function ringAlarm(a) {
-  ring({ key: `alarm:${a.id}`, alive: s => s.alarms.some(x => x.id === a.id), icon: 'bell', title: a.label || 'Alarm', big: a.time, body: a.label || a.time, sound: a.sound || getState().settings.sounds.alarm, actions: [{ label: 'Stop', cls: 'pri' }, { label: 'Snooze 9 min', run: () => update(s => snoozeAlarm(s, a.id, Date.now())) }] });
+  ring({ key: `alarm:${a.id}`, alive: s => s.alarms.some(x => x.id === a.id && x.rang), icon: 'bell', title: a.label || 'Alarm', big: a.time, body: a.label || a.time, sound: a.sound || getState().settings.sounds.alarm, actions: [{ label: 'Stop', cls: 'pri', run: () => update(s => forgetRing(s, a.id)) }, { label: 'Snooze 9 min', run: () => update(s => snoozeAlarm(s, a.id, Date.now())) }] });
+}
+/* For alerts whose time is long past: ringing now would only confuse */
+const whenText = t => { const key = keyOf(t, 0), hm = clockHM(t); return key === keyOf(Date.now(), 0) ? hm : `${fmtKey(key, { weekday: 'short' })} ${hm}`; };
+function tellMissed(items) {
+  items.forEach(x => toast(x.text, { ms: 0, label: 'OK', key: `missed:${x.text}` }));
+}
+const missedAlarm = x => ({ text: `Missed ${x.label === 'Alarm' ? 'alarm' : `alarm “${x.label}”`}, ${whenText(x.at)}` });
+const lateTimer = t => ({ text: `${t.label || `${durLabel(t.dur)} timer`} finished ${whenText(t.endAt)}` });
+/* What rang and was not answered before the app was closed or reloaded */
+function ringAgain() {
+  const open = openRings(getState(), Date.now());
+  update(() => open.state);
+  open.timers.forEach(ringTimer);
+  open.alarms.forEach(ringAlarm);
+  tellMissed(open.missed.map(missedAlarm));
 }
 function cycleEvent(event) {
   const { pomo, settings } = getState();
@@ -63,11 +78,11 @@ function cycleEvent(event) {
 }
 function advance(now) {
   const timers = finishTimers(getState(), now);
-  if (timers.done.length) { update(() => timers.state); timers.done.forEach(ringTimer); }
+  if (timers.state !== getState()) { update(() => timers.state); timers.done.filter(t => !timers.late.includes(t)).forEach(ringTimer); tellMissed(timers.late.map(lateTimer)); }
   const cycle = advanceCycle(getState(), now);
   if (cycle.event) { update(() => cycle.state); cycleEvent(cycle.event); }
   const alarms = dueAlarms(getState(), now);
-  if (alarms.state !== getState()) { update(() => alarms.state); alarms.ring.forEach(ringAlarm); }
+  if (alarms.state !== getState()) { update(() => alarms.state); alarms.ring.forEach(ringAlarm); tellMissed(alarms.missed.map(missedAlarm)); }
   const before = getState(), kept = stopForgotten(before, now);
   if (kept !== before) {
     update(() => kept);
@@ -78,7 +93,7 @@ function advance(now) {
 }
 function isDue(now) {
   const s = getState();
-  return finishTimers(s, now).done.length > 0 || !!advanceCycle(s, now).event || dueAlarms(s, now).state !== s || stopForgotten(s, now) !== s;
+  return finishTimers(s, now).state !== s || !!advanceCycle(s, now).event || dueAlarms(s, now).state !== s || stopForgotten(s, now) !== s;
 }
 /* One window acts on what is due and saves it; the others hear of it through storage. A hidden window lets a visible
    one go first, and a window that keeps being refused acts anyway, so nothing stays silent. */
@@ -104,6 +119,7 @@ function tick() {
   const now = Date.now();
   if (!alerting) alertOnce(now).catch(error => console.error(error));
   try {
+    maybeReport(now).catch(error => console.error(error));
     update(s => noteTime(s, now));
     if (document.hidden) return;
     const second = Math.floor(now / 1000), minute = Math.floor(now / 60e3), newMinute = minute !== lastMinute;
@@ -115,7 +131,6 @@ function tick() {
     lastSecond = second;
     lastMinute = minute;
   } catch (error) { console.error(error); }
-  maybeReport(now).catch(error => console.error(error));
 }
 function scheduleRefresh() {
   if (queued) return;
@@ -183,6 +198,7 @@ function boot() {
   renderChrome();
   $('#splash').remove();
   setInterval(tick, TICK);
+  ringAgain();
   tick();
   nudges();
   warn(problem);

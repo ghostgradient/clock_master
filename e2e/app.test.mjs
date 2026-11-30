@@ -652,6 +652,39 @@ test('home screen app: without a status bar inset the page never grows past its 
   assert.equal(await page.evaluate(() => Math.round(document.querySelector('#shell').getBoundingClientRect().bottom)), CHROME.viewport.height - 62);
   await context.close();
 });
+test('an unanswered timer rings again after a reload, and stays quiet once it is stopped', async () => {
+  const { page, context } = await open(CHROME, { state: { timers: [{ id: 't', label: 'Tea', dur: 6e4, state: 'run', endAt: Date.now() + 1200, remain: 6e4 }], settings: { hintSwipe: 1 } } });
+  await page.waitForSelector('#ring.on');
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForSelector('#ring.on');
+  assert.match(await page.locator('#ring').innerText(), /Tea/);
+  await page.locator('#ring .btn.pri').click();
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.waitForTimeout(900);
+  assert.equal(await page.locator('#ring.on').count(), 0);
+  await context.close();
+});
+test('a missed alarm and a long-finished timer are announced instead of staying silent', async () => {
+  const past = new Date(Date.now() - 20 * 6e4), time = `${String(past.getHours()).padStart(2, '0')}:${String(past.getMinutes()).padStart(2, '0')}`;
+  const { page, context } = await open(CHROME, { state: { alarms: [{ id: 'a', time, label: 'Wake up', days: [], on: true, since: Date.now() - 3 * H }], timers: [{ id: 't', label: 'Tea', dur: 6e4, state: 'run', endAt: Date.now() - H, remain: 6e4 }], settings: { hintSwipe: 1 } } });
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('#ring.on').count(), 0);
+  const seen = [];
+  for (let i = 0; i < 2; i++) { seen.push(await page.locator('#toast').innerText()); await page.locator('#toast button').click(); await page.waitForTimeout(400); }
+  assert.match(seen.join(' '), /Missed alarm “Wake up”/);
+  assert.match(seen.join(' '), /Tea finished/);
+  await context.close();
+});
+test('telegram: a report sent by hand before its time does not replace the evening one', async () => {
+  const now = Date.now(), { page, context, stored } = await open(IPAD, { state: { sessions: [{ id: 's', sid: 'deep', start: now - 2 * H, end: now - H }], settings: { dayStart: 0, hintSwipe: 1, tg: { token: `12345678:${'A'.repeat(35)}`, chat: '42', time: '23:59', auto: false, photo: false } } } });
+  await page.locator('[data-act=send-report]').first().click();
+  await page.waitForTimeout(700);
+  assert.match(await page.locator('#toast').innerText(), /sent/i);
+  assert.deepEqual((await stored()).settings.sent, {});
+  await context.close();
+});
 test('works offline after the first visit', async () => {
   const { page, context } = await open(CHROME, { sw: true });
   await page.evaluate(() => navigator.serviceWorker.ready);

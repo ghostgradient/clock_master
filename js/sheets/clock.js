@@ -48,7 +48,7 @@ onAct({
   'alarm-remove': () => { const { id } = draft; closeSheet(); removeWithUndo('alarms', id, 'Alarm deleted'); },
   'alarm-save': () => {
     if (!draft.time) { toast('Pick a time'); return; }
-    const now = Date.now(), alarm = { ...draft, id: draft.id || uid(), label: draft.label.trim(), on: draft.id ? draft.on : true, snooze: 0, since: now };
+    const now = Date.now(), alarm = { ...draft, id: draft.id || uid(), label: draft.label.trim(), on: draft.id ? draft.on : true, snooze: 0, since: now, rang: 0 };
     update(s => ({ ...s, alarms: [...s.alarms.filter(a => a.id !== alarm.id), alarm] }));
     closeSheet();
     toast(alarm.on ? `Rings in ${inText(nextAlarmIn(alarm, now))}` : 'Alarm saved. It is switched off');
